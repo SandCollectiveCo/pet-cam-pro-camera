@@ -7,12 +7,12 @@
 import { runApp } from './app.js';
 import { API, APP_VERSION, PAGE } from './config.js';
 import { browserStore, memoryStore } from './crypto/store.js';
-import { deviceKind } from './device.js';
+import { browserName, deviceKind } from './device.js';
 import { workerDoor } from './join/worker-door.js';
 
 export function start() {
-    // Where the page was opened, read once. A camera invite's token rides in
-    // the fragment: it comes out of the address first thing, before anything
+    // Where the page was opened, read once. A link's token rides in the
+    // fragment: it comes out of the address first thing, before anything
     // else runs, whether or not this browser can be a camera.
     const opened = location.href;
     const fragment = opened.indexOf('#');
@@ -38,6 +38,7 @@ export function start() {
             WebSocket: globalThis.WebSocket,
             clock: timers,
             model: deviceKind(navigator).name,
+            browser: browserName(navigator),
             appVersion: APP_VERSION,
         }),
         mediaDevices: navigator.mediaDevices,

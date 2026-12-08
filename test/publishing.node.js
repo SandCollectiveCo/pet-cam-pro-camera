@@ -11,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { PAGE, PAGE_NAME, RELEASE } from '../src/config.js';
+import { APP_STORE_BADGE } from '../src/ui/badge.js';
 import { build } from '../tools/build.mjs';
 import { NXDOMAIN, TYPE, addressText, dnsAnswer, dnsQuery, plainAddress } from '../tools/dns.mjs';
 import { NotPublishable, checkPublishable } from '../tools/publish-check.mjs';
@@ -20,6 +21,8 @@ import { HOST, WILDCARD, describeAnswers, judge } from '../tools/watch.mjs';
 import { assert, note, suite, test } from './lib/harness.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+/** A badge that isn't the placeholder, so a test can sign while src/ui/badge.js's is. */
+const SIGNABLE = Object.freeze({ placeholder: false });
 /** The release keys file, where this copy of the page keeps it: release/ in the public repository, repository/release/ in the app repository's. */
 const keysFile = [path.join(root, 'release', 'keys.json'), path.join(root, 'repository', 'release', 'keys.json')].find((file) => existsSync(file));
 
@@ -134,7 +137,13 @@ test('signs a release with the release key, checks it as the apps do, and writes
             asked.push(how.reason);
             return signList(list, key);
         };
-        const signed = await signRelease({ keys, out, dist: path.join(folder, 'dist'), sign });
+        // With the App Store badge the placeholder, nothing is signed or written, and the key isn't asked: the page can't ship.
+        // (src/ui/badge.js's own while it's the placeholder; once Apple's file is in, a test's stand-in, `badge`, for one.)
+        const refused = await assert.throws(() => signRelease({ keys, out, dist: path.join(folder, 'dist'), ...(APP_STORE_BADGE.placeholder ? {} : { badge: { placeholder: true } }), sign }));
+        assert.ok(refused instanceof SignError && /still the placeholder/.test(refused.message), refused.message);
+        assert.equal([asked.length, existsSync(out)], [0, false]);
+        // The rest, with a badge that isn't: src/ui/badge.js's once Apple's file is in, a test's stand-in while it's the placeholder.
+        const signed = await signRelease({ keys, out, dist: path.join(folder, 'dist'), ...(APP_STORE_BADGE.placeholder ? { badge: SIGNABLE } : {}), sign });
         assert.equal([signed.release, signed.page, signed.key, signed.signatures], [RELEASE, PAGE, publicHalf, 1]);
         assert.equal(asked, [`sign release ${RELEASE} of the camera page`]);
         const taken = await checkRelease(readFileSync(out), { keys: [publicHalf], page: PAGE, minimum: 1 });
@@ -144,24 +153,24 @@ test('signs a release with the release key, checks it as the apps do, and writes
         const spare = await makeCheckKey();
         const spareHalf = Buffer.from(spare.publicKey).toString('base64url');
         writeFileSync(keys, JSON.stringify({ keys: [publicHalf, spareHalf], oldest: 1 }));
-        const both = await signRelease({ keys, out, dist: path.join(folder, 'dist'), sign: (list) => signList(list, spare) });
+        const both = await signRelease({ keys, out, dist: path.join(folder, 'dist'), badge: SIGNABLE, sign: (list) => signList(list, spare) });
         assert.equal(both.signatures, 2);
         assert.equal(JSON.parse(readFileSync(out, 'utf8')).signatures.map((entry) => entry.key), [publicHalf, spareHalf]);
 
         // A key the apps don't carry: nothing is written.
         writeFileSync(keys, JSON.stringify({ keys: [spareHalf], oldest: 1 }));
         const before = readFileSync(out, 'utf8');
-        const unlisted = await assert.throws(() => signRelease({ keys, out: path.join(folder, 'unlisted.json'), dist: path.join(folder, 'dist'), sign }));
+        const unlisted = await assert.throws(() => signRelease({ keys, out: path.join(folder, 'unlisted.json'), dist: path.join(folder, 'dist'), badge: SIGNABLE, sign }));
         assert.ok(unlisted instanceof SignError && /a key the apps don't carry/.test(unlisted.message), unlisted.message);
         assert.equal(existsSync(path.join(folder, 'unlisted.json')), false);
 
         // One list a release number: this number signed for other files, or a newer one already there, is refused before anything is signed.
         const list = JSON.parse(JSON.parse(before).list);
         writeFileSync(path.join(folder, 'other.json'), releaseDocument(JSON.stringify({ ...list, files: list.files.slice(1) })));
-        const reused = await assert.throws(() => signRelease({ keys, out: path.join(folder, 'other.json'), dist: path.join(folder, 'dist'), sign: (l) => signList(l, spare) }));
+        const reused = await assert.throws(() => signRelease({ keys, out: path.join(folder, 'other.json'), dist: path.join(folder, 'dist'), badge: SIGNABLE, sign: (l) => signList(l, spare) }));
         assert.ok(reused instanceof SignError && /already signed for other files/.test(reused.message), reused.message);
         writeFileSync(path.join(folder, 'newer.json'), releaseDocument(JSON.stringify({ ...list, release: RELEASE + 1 })));
-        const older = await assert.throws(() => signRelease({ keys, out: path.join(folder, 'newer.json'), dist: path.join(folder, 'dist'), sign: (l) => signList(l, spare) }));
+        const older = await assert.throws(() => signRelease({ keys, out: path.join(folder, 'newer.json'), dist: path.join(folder, 'dist'), badge: SIGNABLE, sign: (l) => signList(l, spare) }));
         assert.ok(older instanceof SignError && /newer than this build's/.test(older.message), older.message);
         assert.equal(asked.length, 2, 'refused before the key was asked');
     });

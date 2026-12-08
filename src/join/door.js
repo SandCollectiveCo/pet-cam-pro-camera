@@ -31,13 +31,14 @@
 /**
  * What this visit to the page is.
  * @typedef {{ kind: 'nothing' }
- *   | { kind: 'link' }
+ *   | { kind: 'link', oneLink: boolean }
  *   | { kind: 'kept', pass: Pass, seen: Record<string, number> }
  *   | { kind: 'over', why: 'time' | 'gone' }} Arrival
  * `nothing`: opened with no link and nothing kept. `link`: opened from a
  * viewer's code or link, which the door has read (the page's entry took it
  * out of the address first thing), or a request it was waiting on before a
- * reload. `kept`: a camera this browser was already, still within its time,
+ * reload; `oneLink` when it's one link ("Add a camera"), which the app
+ * reads too, not a camera invite's. `kept`: a camera this browser was already, still within its time,
  * with the command ids it carried out. `over`: a camera this browser was,
  * whose time has passed (`time`, and the door is to `leave`), or which the
  * home ended while the page was shut (`gone`, already forgotten).
@@ -64,9 +65,12 @@
  * @property {() => Promise<void>} leave the end: deletes this device on the Worker and everything the browser kept. What the browser kept goes whether or not the Worker can be reached, and it never waits long on the Worker: the page says it's over only once this is done
  */
 
-/** Why joining didn't happen: a member said no, the link was used or too old, or it was never one of ours. */
+/** Why joining didn't happen: a member said no, the link was used or too
+ * old, or it was never one of ours; or, on one link, when it asked, the
+ * home's plan has no temporary camera (`plan_required`) or the home has one
+ * already (`temporary_camera_exists`). */
 export class Turned extends Error {
-    /** @param {'denied' | 'expired' | 'invalid'} why */
+    /** @param {'denied' | 'expired' | 'invalid' | 'plan_required' | 'temporary_camera_exists'} why */
     constructor(why) {
         super(`not let in: ${why}`);
         this.name = 'Turned';

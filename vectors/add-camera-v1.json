@@ -1,0 +1,1790 @@
+{
+  "version": 1,
+  "about": [
+    "One link for \"Add a camera\" (docs/API.md, One link; docs/WEB-CAMERA.md § 7, decided 2026-11-25): one invite either kind of device can use. Its link is the camera page's address with the invite in its fragment. An app (iPhone, iPad, Mac; Android later) asks as a camera and, approved, gets the home's keys wrapped for its own key, and is a camera for good; the camera page asks as a temporary camera and gets a pass (temporary-camera-v1.json), never a key of the home's.",
+    "It is the invite's protocol whole (invite-v1.json: the commitment, the member's answer, the code both show, the approval's MAC), with three things its own: its token is sealed for the household under a context of its own, \"petcam.addcam.v1|<invite id>\", with its kind inside, so no build from before one link opens it as a member's or as a camera's; a request on it says how it asks (\"joins_as\": \"camera\" or \"temporary_camera\"), and its proof covers that (HKDF info \"petcam.invite.proof.v2\" over invite id|joins_as|public key|commitment), so only a holder of the link's token can say a request asked one way or the other; and a member shows a code for a request as a camera only from an app under a random id (version 4), and as a temporary camera only from the page under its key's id (version 8).",
+    "A member hands the home's keys only to a request that asked as a camera, and a pass only to one that asked as a temporary camera, by those rules and never by what the server lists. The code itself, the member's answer and the approval's MAC are any invite's.",
+    "Its link is version 4: the page's address, \"#\", then base64url of {\"v\": 4, \"i\": invite id, \"t\": token}, nothing of the home's. A member invite's is version 2 (at https://petcampro.com/join), a camera invite's 3 (at the page's address). An app from one link on reads it, and says to update for a link at one of its own addresses whose payload names a version above 4. Builds before can't read it: scanned, they say it isn't a Pet Cam Pro code; pasted, that it isn't a Pet Cam Pro link; opened from elsewhere, the browser has it, and the page.",
+    "Bytes are base64url without padding unless a field says hex or base64; strings are UTF-8; \"|\" joins the parts of a message, with nothing around it.",
+    "HKDF is HKDF-SHA256 with salt \"petcam\" and 32 bytes out; HMAC is HMAC-SHA256; AES-GCM is AES-256-GCM with a 12-byte nonce and a 16-byte tag.",
+    "Made by server/scripts/vectors.mjs from fixed keys that were made up for these files; nothing here was ever a real home's. No vector is ever removed: a format the apps stop opening stays, as one that must fail. The page's addresses here, https://camera.example/petcam/ and https://camera.example/, are no real host's. Read by SharedTests/AddCameraVectorTests.swift, server/test/vectors.test.ts and android/core's AddCameraVectorTest.kt."
+  ],
+  "household_id": "11111111-2222-4333-8444-555555555555",
+  "epochs": {
+    "0": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc",
+    "1": "ERERERERERERERERERERERERERERERERERERERERERE",
+    "2": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+  },
+  "holders": {
+    "how": "Which epochs each device here holds. Its current epoch is its newest. The link is made while the home is at epoch 1.",
+    "at_0": {
+      "epochs": [
+        0
+      ],
+      "taken_at": {
+        "0": 1767139200000
+      }
+    },
+    "at_1": {
+      "epochs": [
+        0,
+        1
+      ],
+      "taken_at": {
+        "0": 1767139200000,
+        "1": 1767222000000
+      }
+    },
+    "at_2": {
+      "epochs": [
+        0,
+        1,
+        2
+      ],
+      "taken_at": {
+        "0": 1767139200000,
+        "1": 1767222000000,
+        "2": 1767225540000
+      }
+    },
+    "only_1": {
+      "epochs": [
+        1
+      ],
+      "taken_at": {
+        "1": 1767222000000
+      }
+    }
+  },
+  "ids": {
+    "invite": "adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+    "another_invite": "addb0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+    "app": "90000000-0000-4000-8000-000000000009",
+    "page": "2ca1a748-46c3-82c3-a872-c637b3a6697b",
+    "viewer": "d0000000-0000-4000-8000-00000000000d",
+    "a_random_id": "7a000000-0000-4000-8000-00000000007a"
+  },
+  "devices": {
+    "member": {
+      "device_id": "d0000000-0000-4000-8000-00000000000d",
+      "private_key": "ISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISE",
+      "public_key": "BEYtuhrk_BqWi02s8gzdbb4frjSqlxUUpj00BcPRz9ODtYu7CMEzg0KMWFPHHEyFHhNLBWgh5Gj-Cpd6v0MT3eE",
+      "what": "a viewer in the home: it makes the link, answers, approves, and wraps what it hands over"
+    },
+    "app": {
+      "device_id": "90000000-0000-4000-8000-000000000009",
+      "private_key": "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI",
+      "public_key": "BNZak5d8qj0bCBhS_1ennkZfFmBXcwS66tUF3TpIWJzzUBheiVNy32Ih6joTdVfkc_3bZ1XwW9UHw8Uz_OnJEoU",
+      "what": "an app that opens the link: an iPhone, with a random id, as every app takes for itself"
+    },
+    "page": {
+      "device_id": "2ca1a748-46c3-82c3-a872-c637b3a6697b",
+      "private_key": "JSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSU",
+      "public_key": "BLaB1k6uPY0VSpL161GqqF_pv2VRNXL4VHCxMHara6blzVWq8r58KC2kTq4ZW91J_j3oYenaMLEiNX2k-B0EsUw",
+      "what": "the camera page, in a browser on a device without the app: its id is its key's"
+    },
+    "stranger": {
+      "private_key": "JCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQ",
+      "public_key": "BF4LiJVUeHUvILUshvfPdqai9l41ApOwm1vEiv4S722IiPzgvd2drC16UiyoRctAChG0FQKKH4PjbZcQS9NQXik",
+      "what": "whoever else holds the link"
+    }
+  },
+  "rules": {
+    "how": "What every device holds one to: its kind, ten minutes from when it is made, its link's version and the highest any build from one link on reads, how a request on it asks and what each way is handed, and its proof's info and message.",
+    "kind": "add_camera",
+    "invite_ms": 600000,
+    "link_version": 4,
+    "highest_link_version": 4,
+    "joins_as": {
+      "camera": "keys",
+      "temporary_camera": "pass"
+    },
+    "proof_info": "petcam.invite.proof.v2",
+    "proof_message": "<invite id>|<joins_as>|<public key>|<nonce commitment>",
+    "token_context": "petcam.addcam.v1|<invite id>"
+  },
+  "invite": {
+    "id": "adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+    "token": "HBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw",
+    "token_hash": "zmSXfzerLtnqj1B50QmFhnPFT3-UOegbsA_aZvTe7R4",
+    "made_by": "d0000000-0000-4000-8000-00000000000d",
+    "made_at": 1767225480000,
+    "expires_at": 1767226080000,
+    "sealed_token": {
+      "sealed": "BAAAAAFJLBSGJt-FVB8nWU7ETAKLuOJ2FzOvzIhebiXvHAU3OIHMZ4_WkiARJYE-uGogBTd7n-dE5ZIOPr9fY_0rqPgZZOhuxmzHAMBsKr9vEMFqCR6YYroNTdmq-WBvpz1RrE-d01oPJYjqLRF0onLUUO7zu1DhfKwLrw6ruMFzFaKDPpon"
+    },
+    "sealed_token_nonce": "SSwUhibfhVQfJ1lO",
+    "sealed_token_how": "{\"token\": the token's base64url text, \"expires_at\": when it ends by its maker's clock (ms), ten minutes after it was made, \"kind\": \"add_camera\"}, sealed as any message (0x04) under the current epoch's box key for \"petcam.addcam.v1|\" + invite id.",
+    "made": {
+      "id": "adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+      "token_hash": "zmSXfzerLtnqj1B50QmFhnPFT3-UOegbsA_aZvTe7R4",
+      "sealed_token": {
+        "sealed": "BAAAAAFJLBSGJt-FVB8nWU7ETAKLuOJ2FzOvzIhebiXvHAU3OIHMZ4_WkiARJYE-uGogBTd7n-dE5ZIOPr9fY_0rqPgZZOhuxmzHAMBsKr9vEMFqCR6YYroNTdmq-WBvpz1RrE-d01oPJYjqLRF0onLUUO7zu1DhfKwLrw6ruMFzFaKDPpon"
+      },
+      "kind": "add_camera",
+      "what": "POST /v1/household/invites, as the viewer makes it"
+    },
+    "tokens": {
+      "how": "What a device makes of a listed invite's `sealed_token`, opened as `holder` for `invite_id`: `kind` is \"add_camera\" (an app asking as a camera gets the home's keys, the page asking as a temporary camera a pass), \"camera\" (a camera invite: a pass alone), \"member\" (the home's keys) or null (nothing: no code, no approval). The context it opens under decides; the kind inside has to agree. `a_build_before_one_link` is what a build that knows a member's invite and a camera invite and not this one (1.0.5 among them) makes of the same bytes.",
+      "cases": [
+        {
+          "name": "an_add_cameras",
+          "context": "petcam.addcam.v1|adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "plaintext": "{\"token\":\"HBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw\",\"expires_at\":1767226080000,\"kind\":\"add_camera\"}",
+          "sealed_token": {
+            "sealed": "BAAAAAFJLBSGJt-FVB8nWU7ETAKLuOJ2FzOvzIhebiXvHAU3OIHMZ4_WkiARJYE-uGogBTd7n-dE5ZIOPr9fY_0rqPgZZOhuxmzHAMBsKr9vEMFqCR6YYroNTdmq-WBvpz1RrE-d01oPJYjqLRF0onLUUO7zu1DhfKwLrw6ruMFzFaKDPpon"
+          },
+          "holder": "at_1",
+          "invite_id": "adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "kind": "add_camera",
+          "a_build_before_one_link": null,
+          "why": "an \"Add a camera\" invite's token: a context of its own, and its kind inside. No build from before one link opens it, as a member's or as a camera's, so none shows a code for a request on it or hands anything over."
+        },
+        {
+          "name": "a_members",
+          "context": "petcam.invite.v1|adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "plaintext": "{\"token\":\"HBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw\",\"expires_at\":1767312480000}",
+          "sealed_token": {
+            "sealed": "BAAAAAHoiN6byjrIjWZpKjkPkfkSAxau3apsBhRliUyk8Qe91vTHpmaWRkz1lVMTQEzg0XxEFq9c_7FX9KbIqDe56ohEoRv7ksVIHU0z94wiWXpqvNqSaczrSKBpOFLoF-a-UzpHQC2dS2D09yB1Wk6bfw"
+          },
+          "holder": "at_1",
+          "invite_id": "adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "kind": "member",
+          "a_build_before_one_link": "member",
+          "why": "a member invite's token, as every build seals one: no kind, a day. It stays as it is: approving it hands over the home's keys, whatever device asks."
+        },
+        {
+          "name": "a_cameras",
+          "context": "petcam.caminvite.v1|adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "plaintext": "{\"token\":\"HBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw\",\"expires_at\":1767226080000,\"kind\":\"camera\"}",
+          "sealed_token": {
+            "sealed": "BAAAAAFA9H9WIkl_glBdJu2ZrmtBCWsjDEqpYrld4PnKj5gmoTDyz9yzoMYyGIbl0aj25lpl4KUfxdWygQWoFTruH40tTQRA1ywfFmpAXdv1irmkyIursOb8kMNulv3az9ZEU4yNs1Y8QPowIZyj2EpJ8WlvaQ37PzzwtXdltOFzYpE"
+          },
+          "holder": "at_1",
+          "invite_id": "adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "kind": "camera",
+          "a_build_before_one_link": "camera",
+          "why": "a camera invite's token, as a build from before one link seals one: it lets a temporary camera in, and only that."
+        },
+        {
+          "name": "its_kind_under_a_cameras_context",
+          "context": "petcam.caminvite.v1|adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "plaintext": "{\"token\":\"HBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw\",\"expires_at\":1767226080000,\"kind\":\"add_camera\"}",
+          "sealed_token": {
+            "sealed": "BAAAAAH0cVjq_AUtl1azWz1Z9-yIVOwa28N6_1BRCGjGGtRzFANo0UVmWQ9unfOD7Q8X_NpeVbOamzsGmjOQdzJnHTeOq1OVueYQcmhR0p_aPYIpcQ782zEpWKu7yUs5j6REW2HmZmX-MUUUXOWp6SNQwz3sAywG6-JlErlBqw6HzAZde9sy"
+          },
+          "holder": "at_1",
+          "invite_id": "adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "kind": null,
+          "a_build_before_one_link": null,
+          "why": "sealed wrongly: this kind under a camera invite's context, which takes only its own kind. Nobody's"
+        },
+        {
+          "name": "its_kind_under_a_members_context",
+          "context": "petcam.invite.v1|adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "plaintext": "{\"token\":\"HBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw\",\"expires_at\":1767226080000,\"kind\":\"add_camera\"}",
+          "sealed_token": {
+            "sealed": "BAAAAAFUXlSt38Z4D8PBYFX7fZu0sNDVOlGYU54uORuSn6WQlF3JNjDSfaYfWBAntxlqBDbqlhDDB0VLhvO2p0AeMkEsb4vkQRFsgt_ruyvSqGg_DMaR3rFBId9viS-HPYr8W4PGeCtpdJ1UijROZH4VSwKQew1WydFvbg--FYLgnPAxzvzL"
+          },
+          "holder": "at_1",
+          "invite_id": "adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "kind": null,
+          "a_build_before_one_link": null,
+          "why": "sealed wrongly: this kind under a member invite's context, whose token names no kind. Nobody's, to a build that knows kinds"
+        },
+        {
+          "name": "no_kind",
+          "context": "petcam.addcam.v1|adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "plaintext": "{\"token\":\"HBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw\",\"expires_at\":1767226080000}",
+          "sealed_token": {
+            "sealed": "BAAAAAGFuBAgmYghSV3hkneUaZUf-SHeVBesj1goW9_QbbKDKaB-ilR0DtqZslCaLuPJgXisRGghfIsJx7EpRZkg0fdPVprxwfXgiymgUxHInAl_GAWl5F-fdl5XjFRVP8rxtPeuX8_FL4Iqb2VY1__Ckw"
+          },
+          "holder": "at_1",
+          "invite_id": "adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "kind": null,
+          "a_build_before_one_link": null,
+          "why": "under its context without saying so inside"
+        },
+        {
+          "name": "a_cameras_kind",
+          "context": "petcam.addcam.v1|adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "plaintext": "{\"token\":\"HBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw\",\"expires_at\":1767226080000,\"kind\":\"camera\"}",
+          "sealed_token": {
+            "sealed": "BAAAAAGGXi6_GiW9v9nhZCBBqF3zqW_R3j_xAI_ryQ3siW3DEaPfWx2KqCjaz84RN5F4QcziSTO2pmTQE2RZIQEPLR1nekh7kvtO37dSpwKzhD8J6_FJ2mUkWMKhZz26vonOZ-yD_-EAb_3p8ROGVVChqZruXRM3hPm8SOzYwALmot0"
+          },
+          "holder": "at_1",
+          "invite_id": "adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "kind": null,
+          "a_build_before_one_link": null,
+          "why": "under its context, saying it's a camera invite's"
+        },
+        {
+          "name": "a_kind_from_later",
+          "context": "petcam.addcam.v1|adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "plaintext": "{\"token\":\"HBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw\",\"expires_at\":1767226080000,\"kind\":\"doorbell\"}",
+          "sealed_token": {
+            "sealed": "BAAAAAHm7Ltt594ApC7qtNPgkfBQZ_QJ_0kcgwqK-vKAFKr6SMG9WoY40aX-X2DN20Ou6qqmwLpxjmUaBN9V9Ybw3-uKDmCqLaPbptsGBbfRSActaVh8fHDl8OlYqyHUZq_uIagq2I19ejs1UneCxdObqw4ANuh-9yMy31T3EFAfoKbppg"
+          },
+          "holder": "at_1",
+          "invite_id": "adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "kind": null,
+          "a_build_before_one_link": null,
+          "why": "a kind no build knows"
+        },
+        {
+          "name": "no_end",
+          "context": "petcam.addcam.v1|adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "plaintext": "{\"token\":\"HBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw\",\"kind\":\"add_camera\"}",
+          "sealed_token": {
+            "sealed": "BAAAAAFjeOlTKaqVyPZLZ2h7mukuPJGFQtfIU_PHqQyPD-oPDmmdeNzu5TF8TI6e9k6AB66qRBNdrgy4N3lifYNz9yIMQeDumgscMJ_cBRzf4jMx2fkh7EjkEH7PUvjDbXFkT7J8oJXQ-VUw"
+          },
+          "holder": "at_1",
+          "invite_id": "adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "kind": null,
+          "a_build_before_one_link": null,
+          "why": "no end sealed in: one always has one"
+        },
+        {
+          "name": "end_as_words",
+          "context": "petcam.addcam.v1|adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "plaintext": "{\"token\":\"HBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw\",\"expires_at\":\"soon\",\"kind\":\"add_camera\"}",
+          "sealed_token": {
+            "sealed": "BAAAAAGr0TKrWC03aKMt63leUyEIOHyekqiryO7nGz2rECVfHk5NZzTZD0Q2H3HoPhE1FwG84j5kliuFqjwBidx7msHVTd2U3WhklSsBnW_jHF1thQlknnud6PrPHt4KCz4enS9GgGFHZy0SqM9-BUTrjTLHoNejcFaXJYw8XCY"
+          },
+          "holder": "at_1",
+          "invite_id": "adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "kind": null,
+          "a_build_before_one_link": null,
+          "why": "a time is milliseconds"
+        },
+        {
+          "name": "a_short_token",
+          "context": "petcam.addcam.v1|adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "plaintext": "{\"token\":\"HBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHA\",\"expires_at\":1767226080000,\"kind\":\"add_camera\"}",
+          "sealed_token": {
+            "sealed": "BAAAAAGh4xBhL0jqTP_pvxvviimIeWq98FQ3ygyIFwcgUm1qdqCr8_QFMK1nKq_4hWdrGpiTL8URfAZoss4ueShXcMRgOjdLwteh0Wi6dVG_nmAAmG9xUUHzJrQOclbC1nPnGr-qaIwnA5ilXAkqa4t2Dd_jLjdc4H6FhModTN4KjaLfS0A"
+          },
+          "holder": "at_1",
+          "invite_id": "adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "kind": null,
+          "a_build_before_one_link": null,
+          "why": "a token of 31 bytes"
+        },
+        {
+          "name": "for_another_invite",
+          "context": "petcam.addcam.v1|addb0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "plaintext": "{\"token\":\"HBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw\",\"expires_at\":1767226080000,\"kind\":\"add_camera\"}",
+          "sealed_token": {
+            "sealed": "BAAAAAHHQdwy3sf86GfdvkAZ1S44FQ-2idYL53UQXvjPw3UBKWWTF-0lEPfdkX-7WYp7U-8haQaEqpYUjfLU2R1VpHNyhtG-RGfpX22YgAcPnOVtf_h6OCq0dnsT9D2-f_cHrX-bQWNYE4bpx8YGBEI2DbH3I3_nMitR8wPhH6SFghkItHdQ"
+          },
+          "holder": "at_1",
+          "invite_id": "adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "kind": null,
+          "a_build_before_one_link": null,
+          "why": "another invite's token, listed under this one's id"
+        },
+        {
+          "name": "under_the_keys_before",
+          "context": "petcam.addcam.v1|adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "plaintext": "{\"token\":\"HBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw\",\"expires_at\":1767226080000,\"kind\":\"add_camera\"}",
+          "sealed_token": {
+            "sealed": "BAAAAAAviSPO9vl4i_rEtvAeM-8jEdDOCF_lu-86IY78dy2xpZCbcelU1F_OiA6sbgHha3YZ9ipMywKQCijc8UK5Ld9RVW5nEgy47qCA4Mc7rMLPnbg9HjBDPHkAFkWcZIwfntXvqu2A7D9OanTIggNieeuDqfkQ4k7Um-UhlFPeanaqevHd"
+          },
+          "holder": "at_1",
+          "invite_id": "adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "kind": null,
+          "a_build_before_one_link": null,
+          "why": "sealed under epoch 0 while the home is at 1: only the current keys count"
+        },
+        {
+          "name": "after_a_key_change",
+          "context": "petcam.addcam.v1|adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "plaintext": "{\"token\":\"HBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw\",\"expires_at\":1767226080000,\"kind\":\"add_camera\"}",
+          "sealed_token": {
+            "sealed": "BAAAAAEYPWkftluaewbjM4S6cRB2WFUf_4TdHjrpTSYPWbO78aFP1tvcJIP6JhXGLa8bjkOZWyapZ3Kcfrd9V0lBFlmw-c0Tpvu-JHpFYGrXrJtx570hd2Vuve-zVzrbo0W1ybhaRuvFvw21QNGdCTTtfQontuj1G9w9PhPXtTS5-u0p5N5E"
+          },
+          "holder": "at_2",
+          "invite_id": "adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "kind": null,
+          "a_build_before_one_link": null,
+          "why": "the home has moved to epoch 2: every invite made before is over"
+        }
+      ]
+    }
+  },
+  "link": {
+    "how": "The page's address exactly as the build carries it, \"#\", then base64url of the JSON {\"v\": 4, \"i\": invite id, \"t\": the token's base64url text}. Nothing of the home's: no id, no name. The page reads it and asks as a temporary camera; an app reads it, as a Universal Link (and on Android an App Link), scanned or pasted, and asks as a camera.",
+    "page": "https://camera.example/petcam/",
+    "link": "https://camera.example/petcam/#eyJ2Ijo0LCJpIjoiYWRkYTAwMDAtYmJiYi00Y2NjLThkZGQtZWVlZWVlZWVlZWVlIiwidCI6IkhCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQncifQ",
+    "reads": [
+      {
+        "link": "https://camera.example/petcam/#eyJ2Ijo0LCJpIjoiYWRkYTAwMDAtYmJiYi00Y2NjLThkZGQtZWVlZWVlZWVlZWVlIiwidCI6IkhCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQncifQ",
+        "why": "as a viewer makes it",
+        "invite_id": "adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+        "token": "HBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw"
+      },
+      {
+        "link": "https://camera.example/petcam/#eyJ0IjoiSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCdyIsImxhdGVyIjp7ImFueXRoaW5nIjp0cnVlfSwiaSI6IkFEREEwMDAwLUJCQkItNENDQy04RERELUVFRUVFRUVFRUVFRSIsInYiOjR9",
+        "why": "its keys in another order, a field no build knows and its id in capitals: the id reads lowercase",
+        "invite_id": "adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+        "token": "HBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw"
+      }
+    ],
+    "refused": [
+      {
+        "link": "https://camera.example/other/#eyJ2Ijo0LCJpIjoiYWRkYTAwMDAtYmJiYi00Y2NjLThkZGQtZWVlZWVlZWVlZWVlIiwidCI6IkhCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQncifQ",
+        "why": "another path on the same host"
+      },
+      {
+        "link": "https://camera.example.evil.example/petcam/#eyJ2Ijo0LCJpIjoiYWRkYTAwMDAtYmJiYi00Y2NjLThkZGQtZWVlZWVlZWVlZWVlIiwidCI6IkhCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQncifQ",
+        "why": "another host that starts the same"
+      },
+      {
+        "link": "http://camera.example/petcam/#eyJ2Ijo0LCJpIjoiYWRkYTAwMDAtYmJiYi00Y2NjLThkZGQtZWVlZWVlZWVlZWVlIiwidCI6IkhCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQncifQ",
+        "why": "not https"
+      },
+      {
+        "link": "https://camera.example/petcam#eyJ2Ijo0LCJpIjoiYWRkYTAwMDAtYmJiYi00Y2NjLThkZGQtZWVlZWVlZWVlZWVlIiwidCI6IkhCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQncifQ",
+        "why": "the address without its last slash: it's compared whole"
+      },
+      {
+        "link": "https://camera.example/petcam/index.html#eyJ2Ijo0LCJpIjoiYWRkYTAwMDAtYmJiYi00Y2NjLThkZGQtZWVlZWVlZWVlZWVlIiwidCI6IkhCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQncifQ",
+        "why": "a file under the address"
+      },
+      {
+        "link": "https://camera.example/petcam/?p=eyJ2Ijo0LCJpIjoiYWRkYTAwMDAtYmJiYi00Y2NjLThkZGQtZWVlZWVlZWVlZWVlIiwidCI6IkhCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQncifQ",
+        "why": "in the query, which a browser would send to the host: the payload rides in the fragment only"
+      },
+      {
+        "link": "https://camera.example/petcam/",
+        "why": "no payload"
+      },
+      {
+        "link": "https://camera.example/petcam/#",
+        "why": "an empty payload"
+      },
+      {
+        "link": "https://camera.example/petcam/#garbage",
+        "why": "not a payload"
+      },
+      {
+        "link": "https://camera.example/petcam/#eyJ2IjozLCJpIjoiYWRkYTAwMDAtYmJiYi00Y2NjLThkZGQtZWVlZWVlZWVlZWVlIiwidCI6IkhCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQncifQ",
+        "why": "a camera invite's link: version 3, the page's alone, for a temporary camera only"
+      },
+      {
+        "link": "https://camera.example/petcam/#eyJ2IjoyLCJoIjoiMTExMTExMTEtMjIyMi00MzMzLTg0NDQtNTU1NTU1NTU1NTU1IiwibiI6IkhvbWUiLCJpIjoiYWRkYTAwMDAtYmJiYi00Y2NjLThkZGQtZWVlZWVlZWVlZWVlIiwidCI6IkhCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQncifQ",
+        "why": "a member invite's payload: version 2, with the home's id and name"
+      },
+      {
+        "link": "https://camera.example/petcam/#eyJ2Ijo1LCJpIjoiYWRkYTAwMDAtYmJiYi00Y2NjLThkZGQtZWVlZWVlZWVlZWVlIiwidCI6IkhCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQncifQ",
+        "why": "a version no build reads yet"
+      },
+      {
+        "link": "https://camera.example/petcam/#eyJ2IjoiNCIsImkiOiJhZGRhMDAwMC1iYmJiLTRjY2MtOGRkZC1lZWVlZWVlZWVlZWUiLCJ0IjoiSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCdyJ9",
+        "why": "the version as text"
+      },
+      {
+        "link": "https://camera.example/petcam/#eyJ2Ijo0LCJpIjoiYWRkYTAwMDAtYmJiYi00Y2NjLThkZGQtZWVlZWVlZWVlZWVlIiwidCI6IkhCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQSJ9",
+        "why": "a token of 31 bytes"
+      },
+      {
+        "link": "https://camera.example/petcam/#eyJ2Ijo0LCJpIjoiaW52aXRlIiwidCI6IkhCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQncifQ",
+        "why": "an invite id that isn't a UUID"
+      },
+      {
+        "link": "https://camera.example/petcam/#eyJ2Ijo0LCJ0IjoiSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCdyJ9",
+        "why": "no invite id"
+      },
+      {
+        "link": "https://camera.example/petcam/#eyJ2Ijo0LCJpIjoiYWRkYTAwMDAtYmJiYi00Y2NjLThkZGQtZWVlZWVlZWVlZWVlIn0",
+        "why": "no token"
+      },
+      {
+        "link": "https://petcampro.com/join#eyJ2IjoyLCJoIjoiMTExMTExMTEtMjIyMi00MzMzLTg0NDQtNTU1NTU1NTU1NTU1IiwibiI6IkhvbWUiLCJpIjoiYWRkYTAwMDAtYmJiYi00Y2NjLThkZGQtZWVlZWVlZWVlZWVlIiwidCI6IkhCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQncifQ",
+        "why": "a member's invite link, at petcampro.com/join"
+      }
+    ],
+    "at_a_root": {
+      "how": "The same for a page whose address is its origin's root, as the real one is (https://camera.petcampro.com/). An address is compared whole, with a path or with none: nothing reads it as an origin and a path.",
+      "page": "https://camera.example/",
+      "link": "https://camera.example/#eyJ2Ijo0LCJpIjoiYWRkYTAwMDAtYmJiYi00Y2NjLThkZGQtZWVlZWVlZWVlZWVlIiwidCI6IkhCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQncifQ",
+      "reads": [
+        {
+          "link": "https://camera.example/#eyJ2Ijo0LCJpIjoiYWRkYTAwMDAtYmJiYi00Y2NjLThkZGQtZWVlZWVlZWVlZWVlIiwidCI6IkhCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQncifQ",
+          "why": "as a viewer makes it",
+          "invite_id": "adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "token": "HBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw"
+        }
+      ],
+      "refused": [
+        {
+          "link": "https://camera.example#eyJ2Ijo0LCJpIjoiYWRkYTAwMDAtYmJiYi00Y2NjLThkZGQtZWVlZWVlZWVlZWVlIiwidCI6IkhCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQncifQ",
+          "why": "the origin with no slash: an address ends in its slash, and is compared whole"
+        },
+        {
+          "link": "https://camera.example/index.html#eyJ2Ijo0LCJpIjoiYWRkYTAwMDAtYmJiYi00Y2NjLThkZGQtZWVlZWVlZWVlZWVlIiwidCI6IkhCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQncifQ",
+          "why": "a file under the address"
+        },
+        {
+          "link": "https://camera.example/petcam/#eyJ2Ijo0LCJpIjoiYWRkYTAwMDAtYmJiYi00Y2NjLThkZGQtZWVlZWVlZWVlZWVlIiwidCI6IkhCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQncifQ",
+          "why": "the link of a page with a path, under the same origin"
+        },
+        {
+          "link": "https://camera.example.evil.example/#eyJ2Ijo0LCJpIjoiYWRkYTAwMDAtYmJiYi00Y2NjLThkZGQtZWVlZWVlZWVlZWVlIiwidCI6IkhCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQncifQ",
+          "why": "another host that starts the same"
+        },
+        {
+          "link": "http://camera.example/#eyJ2Ijo0LCJpIjoiYWRkYTAwMDAtYmJiYi00Y2NjLThkZGQtZWVlZWVlZWVlZWVlIiwidCI6IkhCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQncifQ",
+          "why": "not https"
+        },
+        {
+          "link": "https://camera.example/?p=eyJ2Ijo0LCJpIjoiYWRkYTAwMDAtYmJiYi00Y2NjLThkZGQtZWVlZWVlZWVlZWVlIiwidCI6IkhCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQncifQ",
+          "why": "in the query, which a browser would send to the host"
+        },
+        {
+          "link": "https://camera.example/#eyJ2IjozLCJpIjoiYWRkYTAwMDAtYmJiYi00Y2NjLThkZGQtZWVlZWVlZWVlZWVlIiwidCI6IkhCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQncifQ",
+          "why": "a camera invite's link at the same address: version 3"
+        }
+      ]
+    },
+    "apps": {
+      "how": "What an app from one link on makes of a link, opened from elsewhere, scanned or pasted, with `page` the camera page's address its build carries: \"add_camera\" (one link, at that address, compared whole: it asks as a camera), \"member_invite\" (a member's invite at one of its own join addresses, as ever: invite-v1.json), \"update\" (a link at either whose payload is a JSON object naming a whole-number version above `highest_link_version` and no more than 2^31 − 1: a later build made it, so the app says to update), or null (anything else: another address, a payload that isn't one, a version this build knows at the other one's address).",
+      "page": "https://camera.example/",
+      "cases": [
+        {
+          "link": "https://camera.example/#eyJ2Ijo0LCJpIjoiYWRkYTAwMDAtYmJiYi00Y2NjLThkZGQtZWVlZWVlZWVlZWVlIiwidCI6IkhCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQncifQ",
+          "reads_as": "add_camera",
+          "invite_id": "adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "token": "HBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw",
+          "why": "one link: it asks as a camera, and approved, this device is one for good"
+        },
+        {
+          "link": "https://petcampro.com/join#eyJ2IjoyLCJoIjoiMTExMTExMTEtMjIyMi00MzMzLTg0NDQtNTU1NTU1NTU1NTU1IiwibiI6IkhvbWUiLCJpIjoiYWRkYTAwMDAtYmJiYi00Y2NjLThkZGQtZWVlZWVlZWVlZWVlIiwidCI6IkhCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQncifQ",
+          "reads_as": "member_invite",
+          "household_id": "11111111-2222-4333-8444-555555555555",
+          "name": "Home",
+          "invite_id": "adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "token": "HBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw",
+          "why": "a member's invite link, as every Release build has made since 1.0.1: as it ever was"
+        },
+        {
+          "link": "petcampro://join#eyJ2IjoyLCJoIjoiMTExMTExMTEtMjIyMi00MzMzLTg0NDQtNTU1NTU1NTU1NTU1IiwibiI6IkhvbWUiLCJpIjoiYWRkYTAwMDAtYmJiYi00Y2NjLThkZGQtZWVlZWVlZWVlZWVlIiwidCI6IkhCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQncifQ",
+          "reads_as": "member_invite",
+          "household_id": "11111111-2222-4333-8444-555555555555",
+          "name": "Home",
+          "invite_id": "adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "token": "HBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw",
+          "why": "1.0 (19)'s: still read"
+        },
+        {
+          "link": "petcampro-dev://join#eyJ2IjoyLCJoIjoiMTExMTExMTEtMjIyMi00MzMzLTg0NDQtNTU1NTU1NTU1NTU1IiwibiI6IkhvbWUiLCJpIjoiYWRkYTAwMDAtYmJiYi00Y2NjLThkZGQtZWVlZWVlZWVlZWVlIiwidCI6IkhCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQncifQ",
+          "reads_as": "member_invite",
+          "household_id": "11111111-2222-4333-8444-555555555555",
+          "name": "Home",
+          "invite_id": "adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "token": "HBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw",
+          "why": "Pet Cam Pro Dev's: read the same"
+        },
+        {
+          "link": "https://camera.example/#eyJ2Ijo1LCJpIjoiYWRkYTAwMDAtYmJiYi00Y2NjLThkZGQtZWVlZWVlZWVlZWVlIiwidCI6IkhCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQncifQ",
+          "reads_as": "update",
+          "why": "at the page's address, a version above the highest this build reads: a later build made it, so this one says to update"
+        },
+        {
+          "link": "https://camera.example/#eyJ2Ijo1fQ",
+          "reads_as": "update",
+          "why": "the version alone: what else a later link holds is a later build's to know"
+        },
+        {
+          "link": "https://camera.example/#eyJ2IjoyMTQ3NDgzNjQ3LCJhbnl0aGluZyI6WzFdfQ",
+          "reads_as": "update",
+          "why": "the highest version a link can name"
+        },
+        {
+          "link": "https://petcampro.com/join#eyJ2Ijo1LCJoIjoiMTExMTExMTEtMjIyMi00MzMzLTg0NDQtNTU1NTU1NTU1NTU1IiwibiI6IkhvbWUiLCJpIjoiYWRkYTAwMDAtYmJiYi00Y2NjLThkZGQtZWVlZWVlZWVlZWVlIiwidCI6IkhCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQncifQ",
+          "reads_as": "update",
+          "why": "at an app's own join address, a version above the highest: update"
+        },
+        {
+          "link": "petcampro://join#eyJ2Ijo5fQ",
+          "reads_as": "update",
+          "why": "1.0 (19)'s address, a version from later"
+        },
+        {
+          "link": "petcampro-dev://join#eyJ2Ijo1fQ",
+          "reads_as": "update",
+          "why": "Pet Cam Pro Dev's address, a version from later"
+        },
+        {
+          "link": "https://camera.example/#eyJ2IjoyMTQ3NDgzNjQ4fQ",
+          "reads_as": null,
+          "why": "past the largest version a link can name: not a link"
+        },
+        {
+          "link": "https://camera.example/#eyJ2IjowfQ",
+          "reads_as": null,
+          "why": "version 0"
+        },
+        {
+          "link": "https://camera.example/#eyJ2IjotNX0",
+          "reads_as": null,
+          "why": "a version below 1"
+        },
+        {
+          "link": "https://camera.example/#eyJ2IjoiNSJ9",
+          "reads_as": null,
+          "why": "the version as text"
+        },
+        {
+          "link": "https://camera.example/#eyJ2Ijo0LjUsImkiOiJhZGRhMDAwMC1iYmJiLTRjY2MtOGRkZC1lZWVlZWVlZWVlZWUiLCJ0IjoiSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCdyJ9",
+          "reads_as": null,
+          "why": "a version that is not a whole number"
+        },
+        {
+          "link": "https://camera.example/#WzVd",
+          "reads_as": null,
+          "why": "a list, not an object"
+        },
+        {
+          "link": "https://camera.example/#eyJ2IjozLCJpIjoiYWRkYTAwMDAtYmJiYi00Y2NjLThkZGQtZWVlZWVlZWVlZWVlIiwidCI6IkhCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQncifQ",
+          "reads_as": null,
+          "why": "a camera invite's link: version 3, the page's alone. No app reads it"
+        },
+        {
+          "link": "https://camera.example/#eyJ2IjoyLCJoIjoiMTExMTExMTEtMjIyMi00MzMzLTg0NDQtNTU1NTU1NTU1NTU1IiwibiI6IkhvbWUiLCJpIjoiYWRkYTAwMDAtYmJiYi00Y2NjLThkZGQtZWVlZWVlZWVlZWVlIiwidCI6IkhCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQncifQ",
+          "reads_as": null,
+          "why": "a member invite's payload at the page's address"
+        },
+        {
+          "link": "https://camera.example/#eyJ2Ijo0LCJpIjoiYWRkYTAwMDAtYmJiYi00Y2NjLThkZGQtZWVlZWVlZWVlZWVlIiwidCI6IkhCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQSJ9",
+          "reads_as": null,
+          "why": "one link's version with a token of 31 bytes: not one link, and not from later"
+        },
+        {
+          "link": "https://petcampro.com/join#eyJ2Ijo0LCJpIjoiYWRkYTAwMDAtYmJiYi00Y2NjLThkZGQtZWVlZWVlZWVlZWVlIiwidCI6IkhCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQncifQ",
+          "reads_as": null,
+          "why": "one link's payload at the join address: one link is at the page's address alone"
+        },
+        {
+          "link": "https://petcampro.com/join#eyJ2IjozLCJpIjoiYWRkYTAwMDAtYmJiYi00Y2NjLThkZGQtZWVlZWVlZWVlZWVlIiwidCI6IkhCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQncifQ",
+          "reads_as": null,
+          "why": "a camera invite's payload at the join address"
+        },
+        {
+          "link": "https://camera.example/petcam/#eyJ2Ijo0LCJpIjoiYWRkYTAwMDAtYmJiYi00Y2NjLThkZGQtZWVlZWVlZWVlZWVlIiwidCI6IkhCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQncifQ",
+          "reads_as": null,
+          "why": "one link for a page under another address than this build carries"
+        },
+        {
+          "link": "https://camera.example/#garbage",
+          "reads_as": null,
+          "why": "not a payload"
+        },
+        {
+          "link": "https://camera.example/#",
+          "reads_as": null,
+          "why": "an empty payload"
+        },
+        {
+          "link": "https://camera.example/",
+          "reads_as": null,
+          "why": "the page's address alone"
+        },
+        {
+          "link": "https://camera.example.evil.example/#eyJ2Ijo1fQ",
+          "reads_as": null,
+          "why": "another host: what another site's link says isn't this app's to read"
+        },
+        {
+          "link": "https://evil.example/join#eyJ2Ijo1fQ",
+          "reads_as": null,
+          "why": "another site's /join"
+        },
+        {
+          "link": "https://petcampro.com/other#eyJ2Ijo1fQ",
+          "reads_as": null,
+          "why": "another path on petcampro.com"
+        },
+        {
+          "link": "otherapp://join#eyJ2Ijo1fQ",
+          "reads_as": null,
+          "why": "another app's scheme"
+        }
+      ]
+    }
+  },
+  "requests": {
+    "how": "How each asks (POST /v1/invites/:id/requests): as any device does (invite-v1.json), with \"joins_as\" beside the rest, and a proof that covers it: base64url(HMAC(HKDF(token, \"petcam.invite.proof.v2\"), invite id|joins_as|public key|commitment)). The member's answer and the code are any invite's. `body` is what it sends; the rest is as the server lists it (GET /v1/household/invites), with the nonce it revealed and its code.",
+    "app": {
+      "device_id": "90000000-0000-4000-8000-000000000009",
+      "platform": "ios",
+      "model": "iPhone12,1",
+      "public_key": "BNZak5d8qj0bCBhS_1ennkZfFmBXcwS66tUF3TpIWJzzUBheiVNy32Ih6joTdVfkc_3bZ1XwW9UHw8Uz_OnJEoU",
+      "proof": "Uc9PyxT7x8a7QdZXLdvS0Fa7r1OKS-s3QJ3S1BnNAjI",
+      "joins_as": "camera",
+      "nonce_commitment": "9Bu9HClvBtLeReHCvGTJ7mQraSZOxGFohRXKXVTjouo",
+      "member_nonce": "i2ifuFPeUZHV3-3Fg2yVxxByCC0h1Anl3bzmtCtz-rc",
+      "joiner_nonce": "GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGho",
+      "created_at": 1767225540000,
+      "code": "617 644",
+      "private_key": "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI",
+      "body": {
+        "token_check": "zmSXfzerLtnqj1B50QmFhnPFT3-UOegbsA_aZvTe7R4",
+        "public_key": "BNZak5d8qj0bCBhS_1ennkZfFmBXcwS66tUF3TpIWJzzUBheiVNy32Ih6joTdVfkc_3bZ1XwW9UHw8Uz_OnJEoU",
+        "proof": "Uc9PyxT7x8a7QdZXLdvS0Fa7r1OKS-s3QJ3S1BnNAjI",
+        "nonce_commitment": "9Bu9HClvBtLeReHCvGTJ7mQraSZOxGFohRXKXVTjouo",
+        "joins_as": "camera"
+      }
+    },
+    "page": {
+      "device_id": "2ca1a748-46c3-82c3-a872-c637b3a6697b",
+      "platform": "web",
+      "model": "Mac",
+      "browser": "Chrome",
+      "public_key": "BLaB1k6uPY0VSpL161GqqF_pv2VRNXL4VHCxMHara6blzVWq8r58KC2kTq4ZW91J_j3oYenaMLEiNX2k-B0EsUw",
+      "proof": "4Kl3hB6Nswb_HXIOFDvr9bVyiQWcCESxceZLt3684X0",
+      "joins_as": "temporary_camera",
+      "nonce_commitment": "_b9gbxPfNUmth7oQqxGb-EUl-LP2_l8S1MlGsLXyWu0",
+      "member_nonce": "7rXIMQRejwvIx9VyyIK0Lf2q94a2JmJ53LaF_etm8ew",
+      "joiner_nonce": "HR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0",
+      "created_at": 1767225540000,
+      "code": "055 413",
+      "private_key": "JSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSU",
+      "body": {
+        "token_check": "zmSXfzerLtnqj1B50QmFhnPFT3-UOegbsA_aZvTe7R4",
+        "public_key": "BLaB1k6uPY0VSpL161GqqF_pv2VRNXL4VHCxMHara6blzVWq8r58KC2kTq4ZW91J_j3oYenaMLEiNX2k-B0EsUw",
+        "proof": "4Kl3hB6Nswb_HXIOFDvr9bVyiQWcCESxceZLt3684X0",
+        "nonce_commitment": "_b9gbxPfNUmth7oQqxGb-EUl-LP2_l8S1MlGsLXyWu0",
+        "joins_as": "temporary_camera"
+      }
+    },
+    "not_this_proof": {
+      "how": "The same request's proof as a member invite's makes it (petcam.invite.proof.v1, which says nothing of how it asks), and over the other way: neither is the proof a request on this kind makes.",
+      "app_v1": "ND5K0MrOLLEM5zvQ6nsGzlJrpcAncz7rEMi85jCSOPY",
+      "app_as_a_temporary_camera": "Jzfb8k5IAdBHWuA1rM8-88z8X8hTXM5LkXE8j-ly2vE",
+      "page_v1": "js5zh7wGU_-seJeAhP3MNhS_Kgdecy8L03bJtkS_TBU",
+      "page_as_a_camera": "1EQbG9A-EPTHaw8juXopmdi_uZ62UeOnk8nm8VfddW4"
+    }
+  },
+  "listing": {
+    "how": "An \"Add a camera\" invite as the server lists it (GET /v1/household/invites) to a device holding `holder`'s keys at `now`. `kind` is by what was sealed, never the listing's word. For each request: `code` is what a member shows (a token that opened as this kind's; the invite open by the end sealed with it and the listing's; a way the request may ask, \"camera\" from an app under a random id or \"temporary_camera\" from the page under its key's id; a proof over that way; this home's own answer for that device, key and commitment; the nonce it committed to); `approvable` the same unless another request shows it too; `gets` what a member hands over for it, \"keys\" or \"pass\", and nothing where it shows no code; `code_as_a_members` and `code_as_a_cameras` what the paths of the other two kinds give, which on this kind is never anything.",
+    "cases": [
+      {
+        "name": "as_each_asks",
+        "holder": "at_1",
+        "now": 1767225600000,
+        "invite": {
+          "id": "adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "kind": "add_camera",
+          "created_by": "d0000000-0000-4000-8000-00000000000d",
+          "created_at": 1767225480000,
+          "expires_at": 1767226080000,
+          "sealed_token": {
+            "sealed": "BAAAAAFJLBSGJt-FVB8nWU7ETAKLuOJ2FzOvzIhebiXvHAU3OIHMZ4_WkiARJYE-uGogBTd7n-dE5ZIOPr9fY_0rqPgZZOhuxmzHAMBsKr9vEMFqCR6YYroNTdmq-WBvpz1RrE-d01oPJYjqLRF0onLUUO7zu1DhfKwLrw6ruMFzFaKDPpon"
+          },
+          "requests": [
+            {
+              "device_id": "90000000-0000-4000-8000-000000000009",
+              "platform": "ios",
+              "model": "iPhone12,1",
+              "public_key": "BNZak5d8qj0bCBhS_1ennkZfFmBXcwS66tUF3TpIWJzzUBheiVNy32Ih6joTdVfkc_3bZ1XwW9UHw8Uz_OnJEoU",
+              "proof": "Uc9PyxT7x8a7QdZXLdvS0Fa7r1OKS-s3QJ3S1BnNAjI",
+              "joins_as": "camera",
+              "nonce_commitment": "9Bu9HClvBtLeReHCvGTJ7mQraSZOxGFohRXKXVTjouo",
+              "member_nonce": "i2ifuFPeUZHV3-3Fg2yVxxByCC0h1Anl3bzmtCtz-rc",
+              "joiner_nonce": "GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGho",
+              "created_at": 1767225540000
+            },
+            {
+              "device_id": "2ca1a748-46c3-82c3-a872-c637b3a6697b",
+              "platform": "web",
+              "model": "Mac",
+              "browser": "Chrome",
+              "public_key": "BLaB1k6uPY0VSpL161GqqF_pv2VRNXL4VHCxMHara6blzVWq8r58KC2kTq4ZW91J_j3oYenaMLEiNX2k-B0EsUw",
+              "proof": "4Kl3hB6Nswb_HXIOFDvr9bVyiQWcCESxceZLt3684X0",
+              "joins_as": "temporary_camera",
+              "nonce_commitment": "_b9gbxPfNUmth7oQqxGb-EUl-LP2_l8S1MlGsLXyWu0",
+              "member_nonce": "7rXIMQRejwvIx9VyyIK0Lf2q94a2JmJ53LaF_etm8ew",
+              "joiner_nonce": "HR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0",
+              "created_at": 1767225540000
+            }
+          ]
+        },
+        "kind": "add_camera",
+        "reads": [
+          {
+            "device_id": "90000000-0000-4000-8000-000000000009",
+            "code": "617 644",
+            "approvable": "617 644",
+            "gets": "keys",
+            "code_as_a_members": null,
+            "code_as_a_cameras": null
+          },
+          {
+            "device_id": "2ca1a748-46c3-82c3-a872-c637b3a6697b",
+            "code": "055 413",
+            "approvable": "055 413",
+            "gets": "pass",
+            "code_as_a_members": null,
+            "code_as_a_cameras": null
+          }
+        ],
+        "why": "the app's request as a camera and the page's as a temporary camera, side by side: each its code, the app's handed the home's keys and the page's a pass"
+      },
+      {
+        "name": "listed_without_its_kind",
+        "holder": "at_1",
+        "now": 1767225600000,
+        "invite": {
+          "id": "adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "created_by": "d0000000-0000-4000-8000-00000000000d",
+          "created_at": 1767225480000,
+          "expires_at": 1767226080000,
+          "sealed_token": {
+            "sealed": "BAAAAAFJLBSGJt-FVB8nWU7ETAKLuOJ2FzOvzIhebiXvHAU3OIHMZ4_WkiARJYE-uGogBTd7n-dE5ZIOPr9fY_0rqPgZZOhuxmzHAMBsKr9vEMFqCR6YYroNTdmq-WBvpz1RrE-d01oPJYjqLRF0onLUUO7zu1DhfKwLrw6ruMFzFaKDPpon"
+          },
+          "requests": [
+            {
+              "device_id": "90000000-0000-4000-8000-000000000009",
+              "platform": "ios",
+              "model": "iPhone12,1",
+              "public_key": "BNZak5d8qj0bCBhS_1ennkZfFmBXcwS66tUF3TpIWJzzUBheiVNy32Ih6joTdVfkc_3bZ1XwW9UHw8Uz_OnJEoU",
+              "proof": "Uc9PyxT7x8a7QdZXLdvS0Fa7r1OKS-s3QJ3S1BnNAjI",
+              "joins_as": "camera",
+              "nonce_commitment": "9Bu9HClvBtLeReHCvGTJ7mQraSZOxGFohRXKXVTjouo",
+              "member_nonce": "i2ifuFPeUZHV3-3Fg2yVxxByCC0h1Anl3bzmtCtz-rc",
+              "joiner_nonce": "GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGho",
+              "created_at": 1767225540000
+            },
+            {
+              "device_id": "2ca1a748-46c3-82c3-a872-c637b3a6697b",
+              "platform": "web",
+              "model": "Mac",
+              "browser": "Chrome",
+              "public_key": "BLaB1k6uPY0VSpL161GqqF_pv2VRNXL4VHCxMHara6blzVWq8r58KC2kTq4ZW91J_j3oYenaMLEiNX2k-B0EsUw",
+              "proof": "4Kl3hB6Nswb_HXIOFDvr9bVyiQWcCESxceZLt3684X0",
+              "joins_as": "temporary_camera",
+              "nonce_commitment": "_b9gbxPfNUmth7oQqxGb-EUl-LP2_l8S1MlGsLXyWu0",
+              "member_nonce": "7rXIMQRejwvIx9VyyIK0Lf2q94a2JmJ53LaF_etm8ew",
+              "joiner_nonce": "HR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0",
+              "created_at": 1767225540000
+            }
+          ]
+        },
+        "kind": "add_camera",
+        "reads": [
+          {
+            "device_id": "90000000-0000-4000-8000-000000000009",
+            "code": "617 644",
+            "approvable": "617 644",
+            "gets": "keys",
+            "code_as_a_members": null,
+            "code_as_a_cameras": null
+          },
+          {
+            "device_id": "2ca1a748-46c3-82c3-a872-c637b3a6697b",
+            "code": "055 413",
+            "approvable": "055 413",
+            "gets": "pass",
+            "code_as_a_members": null,
+            "code_as_a_cameras": null
+          }
+        ],
+        "why": "the server leaves the kind out: what was sealed says it's an \"Add a camera\" invite all the same"
+      },
+      {
+        "name": "the_pages_listed_as_an_apps",
+        "holder": "at_1",
+        "now": 1767225600000,
+        "invite": {
+          "id": "adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "kind": "add_camera",
+          "created_by": "d0000000-0000-4000-8000-00000000000d",
+          "created_at": 1767225480000,
+          "expires_at": 1767226080000,
+          "sealed_token": {
+            "sealed": "BAAAAAFJLBSGJt-FVB8nWU7ETAKLuOJ2FzOvzIhebiXvHAU3OIHMZ4_WkiARJYE-uGogBTd7n-dE5ZIOPr9fY_0rqPgZZOhuxmzHAMBsKr9vEMFqCR6YYroNTdmq-WBvpz1RrE-d01oPJYjqLRF0onLUUO7zu1DhfKwLrw6ruMFzFaKDPpon"
+          },
+          "requests": [
+            {
+              "device_id": "7a000000-0000-4000-8000-00000000007a",
+              "platform": "ios",
+              "model": "iPhone12,1",
+              "public_key": "BLaB1k6uPY0VSpL161GqqF_pv2VRNXL4VHCxMHara6blzVWq8r58KC2kTq4ZW91J_j3oYenaMLEiNX2k-B0EsUw",
+              "proof": "4Kl3hB6Nswb_HXIOFDvr9bVyiQWcCESxceZLt3684X0",
+              "joins_as": "camera",
+              "nonce_commitment": "_b9gbxPfNUmth7oQqxGb-EUl-LP2_l8S1MlGsLXyWu0",
+              "member_nonce": "UN0eaDmolPRDU5Gi3dudjXAXQJjcc1AttBo_64YKcP4",
+              "joiner_nonce": "HR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0",
+              "created_at": 1767225540000
+            }
+          ]
+        },
+        "kind": "add_camera",
+        "reads": [
+          {
+            "device_id": "7a000000-0000-4000-8000-00000000007a",
+            "code": null,
+            "approvable": null,
+            "gets": null,
+            "code_as_a_members": null,
+            "code_as_a_cameras": null
+          }
+        ],
+        "why": "the page's request listed in an app's place: a random id, an app's platform, \"camera\", and a member's answer for that id. Its proof says it asked as a temporary camera, which only a holder of the link's token could change: no code, so the home's keys never go to the page's key on the server's word"
+      },
+      {
+        "name": "the_apps_listed_as_a_pages",
+        "holder": "at_1",
+        "now": 1767225600000,
+        "invite": {
+          "id": "adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "kind": "add_camera",
+          "created_by": "d0000000-0000-4000-8000-00000000000d",
+          "created_at": 1767225480000,
+          "expires_at": 1767226080000,
+          "sealed_token": {
+            "sealed": "BAAAAAFJLBSGJt-FVB8nWU7ETAKLuOJ2FzOvzIhebiXvHAU3OIHMZ4_WkiARJYE-uGogBTd7n-dE5ZIOPr9fY_0rqPgZZOhuxmzHAMBsKr9vEMFqCR6YYroNTdmq-WBvpz1RrE-d01oPJYjqLRF0onLUUO7zu1DhfKwLrw6ruMFzFaKDPpon"
+          },
+          "requests": [
+            {
+              "device_id": "12133c5f-ef10-8952-87d4-c01d4c2b586b",
+              "platform": "web",
+              "model": "Mac",
+              "public_key": "BNZak5d8qj0bCBhS_1ennkZfFmBXcwS66tUF3TpIWJzzUBheiVNy32Ih6joTdVfkc_3bZ1XwW9UHw8Uz_OnJEoU",
+              "proof": "Uc9PyxT7x8a7QdZXLdvS0Fa7r1OKS-s3QJ3S1BnNAjI",
+              "joins_as": "temporary_camera",
+              "nonce_commitment": "9Bu9HClvBtLeReHCvGTJ7mQraSZOxGFohRXKXVTjouo",
+              "member_nonce": "YEUnfDJ839ziAdX2PXC7QjQfIe2nxRBGoKS1Q-7i0Ik",
+              "joiner_nonce": "GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGho",
+              "created_at": 1767225540000
+            }
+          ]
+        },
+        "kind": "add_camera",
+        "reads": [
+          {
+            "device_id": "12133c5f-ef10-8952-87d4-c01d4c2b586b",
+            "code": null,
+            "approvable": null,
+            "gets": null,
+            "code_as_a_members": null,
+            "code_as_a_cameras": null
+          }
+        ],
+        "why": "the app's request listed in a page's place: its key's id, \"web\", \"temporary_camera\". Its proof says camera: no code"
+      },
+      {
+        "name": "its_way_changed_in_the_listing",
+        "holder": "at_1",
+        "now": 1767225600000,
+        "invite": {
+          "id": "adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "kind": "add_camera",
+          "created_by": "d0000000-0000-4000-8000-00000000000d",
+          "created_at": 1767225480000,
+          "expires_at": 1767226080000,
+          "sealed_token": {
+            "sealed": "BAAAAAFJLBSGJt-FVB8nWU7ETAKLuOJ2FzOvzIhebiXvHAU3OIHMZ4_WkiARJYE-uGogBTd7n-dE5ZIOPr9fY_0rqPgZZOhuxmzHAMBsKr9vEMFqCR6YYroNTdmq-WBvpz1RrE-d01oPJYjqLRF0onLUUO7zu1DhfKwLrw6ruMFzFaKDPpon"
+          },
+          "requests": [
+            {
+              "device_id": "90000000-0000-4000-8000-000000000009",
+              "platform": "ios",
+              "model": "iPhone12,1",
+              "public_key": "BNZak5d8qj0bCBhS_1ennkZfFmBXcwS66tUF3TpIWJzzUBheiVNy32Ih6joTdVfkc_3bZ1XwW9UHw8Uz_OnJEoU",
+              "proof": "Uc9PyxT7x8a7QdZXLdvS0Fa7r1OKS-s3QJ3S1BnNAjI",
+              "joins_as": "temporary_camera",
+              "nonce_commitment": "9Bu9HClvBtLeReHCvGTJ7mQraSZOxGFohRXKXVTjouo",
+              "member_nonce": "i2ifuFPeUZHV3-3Fg2yVxxByCC0h1Anl3bzmtCtz-rc",
+              "joiner_nonce": "GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGho",
+              "created_at": 1767225540000
+            }
+          ]
+        },
+        "kind": "add_camera",
+        "reads": [
+          {
+            "device_id": "90000000-0000-4000-8000-000000000009",
+            "code": null,
+            "approvable": null,
+            "gets": null,
+            "code_as_a_members": null,
+            "code_as_a_cameras": null
+          }
+        ],
+        "why": "the app's request with \"joins_as\" changed to \"temporary_camera\" and nothing else: its proof, id and platform say otherwise. No code"
+      },
+      {
+        "name": "a_proof_over_the_other_way",
+        "holder": "at_1",
+        "now": 1767225600000,
+        "invite": {
+          "id": "adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "kind": "add_camera",
+          "created_by": "d0000000-0000-4000-8000-00000000000d",
+          "created_at": 1767225480000,
+          "expires_at": 1767226080000,
+          "sealed_token": {
+            "sealed": "BAAAAAFJLBSGJt-FVB8nWU7ETAKLuOJ2FzOvzIhebiXvHAU3OIHMZ4_WkiARJYE-uGogBTd7n-dE5ZIOPr9fY_0rqPgZZOhuxmzHAMBsKr9vEMFqCR6YYroNTdmq-WBvpz1RrE-d01oPJYjqLRF0onLUUO7zu1DhfKwLrw6ruMFzFaKDPpon"
+          },
+          "requests": [
+            {
+              "device_id": "90000000-0000-4000-8000-000000000009",
+              "platform": "ios",
+              "model": "iPhone12,1",
+              "public_key": "BNZak5d8qj0bCBhS_1ennkZfFmBXcwS66tUF3TpIWJzzUBheiVNy32Ih6joTdVfkc_3bZ1XwW9UHw8Uz_OnJEoU",
+              "proof": "Jzfb8k5IAdBHWuA1rM8-88z8X8hTXM5LkXE8j-ly2vE",
+              "joins_as": "camera",
+              "nonce_commitment": "9Bu9HClvBtLeReHCvGTJ7mQraSZOxGFohRXKXVTjouo",
+              "member_nonce": "i2ifuFPeUZHV3-3Fg2yVxxByCC0h1Anl3bzmtCtz-rc",
+              "joiner_nonce": "GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGho",
+              "created_at": 1767225540000
+            }
+          ]
+        },
+        "kind": "add_camera",
+        "reads": [
+          {
+            "device_id": "90000000-0000-4000-8000-000000000009",
+            "code": null,
+            "approvable": null,
+            "gets": null,
+            "code_as_a_members": null,
+            "code_as_a_cameras": null
+          }
+        ],
+        "why": "the app's request with a proof over the other way, as if made for it: it doesn't hold for how the request says it asks"
+      },
+      {
+        "name": "as_a_camera_from_a_browser",
+        "holder": "at_1",
+        "now": 1767225600000,
+        "invite": {
+          "id": "adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "kind": "add_camera",
+          "created_by": "d0000000-0000-4000-8000-00000000000d",
+          "created_at": 1767225480000,
+          "expires_at": 1767226080000,
+          "sealed_token": {
+            "sealed": "BAAAAAFJLBSGJt-FVB8nWU7ETAKLuOJ2FzOvzIhebiXvHAU3OIHMZ4_WkiARJYE-uGogBTd7n-dE5ZIOPr9fY_0rqPgZZOhuxmzHAMBsKr9vEMFqCR6YYroNTdmq-WBvpz1RrE-d01oPJYjqLRF0onLUUO7zu1DhfKwLrw6ruMFzFaKDPpon"
+          },
+          "requests": [
+            {
+              "device_id": "7a000000-0000-4000-8000-00000000007a",
+              "platform": "web",
+              "model": "Mac",
+              "public_key": "BF4LiJVUeHUvILUshvfPdqai9l41ApOwm1vEiv4S722IiPzgvd2drC16UiyoRctAChG0FQKKH4PjbZcQS9NQXik",
+              "proof": "0EWwY5ZJUdJkH0nJoH_HPo8uEIABRGCiNl32UrC4Go0",
+              "joins_as": "camera",
+              "nonce_commitment": "ioNmXzeYcn8U-SrQ5smf2rCO5zHWzWRMExIj_S9P7So",
+              "member_nonce": "lOkRYwx3Kw6qEHLI0kFO2Gw4KBvtXWJJ4vrQXNftvmM",
+              "joiner_nonce": "MTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTE",
+              "created_at": 1767225540000
+            }
+          ]
+        },
+        "kind": "add_camera",
+        "reads": [
+          {
+            "device_id": "7a000000-0000-4000-8000-00000000007a",
+            "code": null,
+            "approvable": null,
+            "gets": null,
+            "code_as_a_members": null,
+            "code_as_a_cameras": null
+          }
+        ],
+        "why": "asked as a camera, the proof made with the link's token, from a device the server says is a browser: no code. The home's keys go to an app, never to a `web` device"
+      },
+      {
+        "name": "as_a_camera_under_its_keys_id",
+        "holder": "at_1",
+        "now": 1767225600000,
+        "invite": {
+          "id": "adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "kind": "add_camera",
+          "created_by": "d0000000-0000-4000-8000-00000000000d",
+          "created_at": 1767225480000,
+          "expires_at": 1767226080000,
+          "sealed_token": {
+            "sealed": "BAAAAAFJLBSGJt-FVB8nWU7ETAKLuOJ2FzOvzIhebiXvHAU3OIHMZ4_WkiARJYE-uGogBTd7n-dE5ZIOPr9fY_0rqPgZZOhuxmzHAMBsKr9vEMFqCR6YYroNTdmq-WBvpz1RrE-d01oPJYjqLRF0onLUUO7zu1DhfKwLrw6ruMFzFaKDPpon"
+          },
+          "requests": [
+            {
+              "device_id": "cf88063c-ff82-8199-adde-dac2d7fdac42",
+              "platform": "ios",
+              "model": "iPhone12,1",
+              "public_key": "BF4LiJVUeHUvILUshvfPdqai9l41ApOwm1vEiv4S722IiPzgvd2drC16UiyoRctAChG0FQKKH4PjbZcQS9NQXik",
+              "proof": "Dq2OHL559oAtC21sul5doQ-2qghVWTQgrkaLeshcG-A",
+              "joins_as": "camera",
+              "nonce_commitment": "DWuhm2JTHMsN64gEMT7KKDxpVg9m8be4osFZKujDXGs",
+              "member_nonce": "uv6yOtMfnauzO0dSc0SE3lgSD90orVL_8sGcOEIpN2Y",
+              "joiner_nonce": "MjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjI",
+              "created_at": 1767225540000
+            }
+          ]
+        },
+        "kind": "add_camera",
+        "reads": [
+          {
+            "device_id": "cf88063c-ff82-8199-adde-dac2d7fdac42",
+            "code": null,
+            "approvable": null,
+            "gets": null,
+            "code_as_a_members": null,
+            "code_as_a_cameras": null
+          }
+        ],
+        "why": "asked as a camera under the id a key makes, as a page's is: no code. An app's id is a random one, and the home's keys never go to a request under a key's id"
+      },
+      {
+        "name": "as_a_temporary_camera_under_a_random_id",
+        "holder": "at_1",
+        "now": 1767225600000,
+        "invite": {
+          "id": "adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "kind": "add_camera",
+          "created_by": "d0000000-0000-4000-8000-00000000000d",
+          "created_at": 1767225480000,
+          "expires_at": 1767226080000,
+          "sealed_token": {
+            "sealed": "BAAAAAFJLBSGJt-FVB8nWU7ETAKLuOJ2FzOvzIhebiXvHAU3OIHMZ4_WkiARJYE-uGogBTd7n-dE5ZIOPr9fY_0rqPgZZOhuxmzHAMBsKr9vEMFqCR6YYroNTdmq-WBvpz1RrE-d01oPJYjqLRF0onLUUO7zu1DhfKwLrw6ruMFzFaKDPpon"
+          },
+          "requests": [
+            {
+              "device_id": "7a000000-0000-4000-8000-00000000007a",
+              "platform": "web",
+              "model": "Mac",
+              "public_key": "BF4LiJVUeHUvILUshvfPdqai9l41ApOwm1vEiv4S722IiPzgvd2drC16UiyoRctAChG0FQKKH4PjbZcQS9NQXik",
+              "proof": "Ui0SKHlzalmGTK-ELuOErtSsM_NxG5qCl8C_1gLcmxM",
+              "joins_as": "temporary_camera",
+              "nonce_commitment": "3rDjjO0eQd5vkucOgMQY0tNWr6qpnib1k528fT70dyo",
+              "member_nonce": "IQd92AqCABBlO3QADmjeXjtgaIS8pK9If5D3f6i1638",
+              "joiner_nonce": "MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM",
+              "created_at": 1767225540000
+            }
+          ]
+        },
+        "kind": "add_camera",
+        "reads": [
+          {
+            "device_id": "7a000000-0000-4000-8000-00000000007a",
+            "code": null,
+            "approvable": null,
+            "gets": null,
+            "code_as_a_members": null,
+            "code_as_a_cameras": null
+          }
+        ],
+        "why": "asked as a temporary camera under a random id: no code. A page's id is its key's"
+      },
+      {
+        "name": "as_a_temporary_camera_from_an_app",
+        "holder": "at_1",
+        "now": 1767225600000,
+        "invite": {
+          "id": "adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "kind": "add_camera",
+          "created_by": "d0000000-0000-4000-8000-00000000000d",
+          "created_at": 1767225480000,
+          "expires_at": 1767226080000,
+          "sealed_token": {
+            "sealed": "BAAAAAFJLBSGJt-FVB8nWU7ETAKLuOJ2FzOvzIhebiXvHAU3OIHMZ4_WkiARJYE-uGogBTd7n-dE5ZIOPr9fY_0rqPgZZOhuxmzHAMBsKr9vEMFqCR6YYroNTdmq-WBvpz1RrE-d01oPJYjqLRF0onLUUO7zu1DhfKwLrw6ruMFzFaKDPpon"
+          },
+          "requests": [
+            {
+              "device_id": "cf88063c-ff82-8199-adde-dac2d7fdac42",
+              "platform": "android",
+              "model": "Pixel 9",
+              "public_key": "BF4LiJVUeHUvILUshvfPdqai9l41ApOwm1vEiv4S722IiPzgvd2drC16UiyoRctAChG0FQKKH4PjbZcQS9NQXik",
+              "proof": "tfPko7ZIFeMmV61HmPJvxH5M-sqIksWPP3GhqgIG0Aw",
+              "joins_as": "temporary_camera",
+              "nonce_commitment": "ygKnu9iYtM35nmDJI6vPEW88yCJKeQ85XDaVPyB88Jo",
+              "member_nonce": "8wCRedXVR7P4pZ85X8bdE2zHs4pB6itxj9oYUM8zuiY",
+              "joiner_nonce": "NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ",
+              "created_at": 1767225540000
+            }
+          ]
+        },
+        "kind": "add_camera",
+        "reads": [
+          {
+            "device_id": "cf88063c-ff82-8199-adde-dac2d7fdac42",
+            "code": null,
+            "approvable": null,
+            "gets": null,
+            "code_as_a_members": null,
+            "code_as_a_cameras": null
+          }
+        ],
+        "why": "asked as a temporary camera, under its key's id, by a device the server says is an app: no code. A pass goes to the page alone"
+      },
+      {
+        "name": "as_a_viewer",
+        "holder": "at_1",
+        "now": 1767225600000,
+        "invite": {
+          "id": "adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "kind": "add_camera",
+          "created_by": "d0000000-0000-4000-8000-00000000000d",
+          "created_at": 1767225480000,
+          "expires_at": 1767226080000,
+          "sealed_token": {
+            "sealed": "BAAAAAFJLBSGJt-FVB8nWU7ETAKLuOJ2FzOvzIhebiXvHAU3OIHMZ4_WkiARJYE-uGogBTd7n-dE5ZIOPr9fY_0rqPgZZOhuxmzHAMBsKr9vEMFqCR6YYroNTdmq-WBvpz1RrE-d01oPJYjqLRF0onLUUO7zu1DhfKwLrw6ruMFzFaKDPpon"
+          },
+          "requests": [
+            {
+              "device_id": "7a000000-0000-4000-8000-00000000007a",
+              "platform": "ios",
+              "model": "iPhone12,1",
+              "public_key": "BF4LiJVUeHUvILUshvfPdqai9l41ApOwm1vEiv4S722IiPzgvd2drC16UiyoRctAChG0FQKKH4PjbZcQS9NQXik",
+              "proof": "2u_KQuoBWTfpWUq4EyOav_cCkDs0_HXq-72LXNonomI",
+              "joins_as": "viewer",
+              "nonce_commitment": "sjXZEzOW9qpPbmptbGzBa7jNgG9ISRgXfx2AJ6_URoc",
+              "member_nonce": "vLpJd_agQxc9F5kfxJ49245K5Ewxf6Gr0RrfxYl6NFw",
+              "joiner_nonce": "NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU",
+              "created_at": 1767225540000
+            }
+          ]
+        },
+        "kind": "add_camera",
+        "reads": [
+          {
+            "device_id": "7a000000-0000-4000-8000-00000000007a",
+            "code": null,
+            "approvable": null,
+            "gets": null,
+            "code_as_a_members": null,
+            "code_as_a_cameras": null
+          }
+        ],
+        "why": "asked as a way no build knows (\"viewer\"), with a proof over it: no code"
+      },
+      {
+        "name": "no_way_said",
+        "holder": "at_1",
+        "now": 1767225600000,
+        "invite": {
+          "id": "adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "kind": "add_camera",
+          "created_by": "d0000000-0000-4000-8000-00000000000d",
+          "created_at": 1767225480000,
+          "expires_at": 1767226080000,
+          "sealed_token": {
+            "sealed": "BAAAAAFJLBSGJt-FVB8nWU7ETAKLuOJ2FzOvzIhebiXvHAU3OIHMZ4_WkiARJYE-uGogBTd7n-dE5ZIOPr9fY_0rqPgZZOhuxmzHAMBsKr9vEMFqCR6YYroNTdmq-WBvpz1RrE-d01oPJYjqLRF0onLUUO7zu1DhfKwLrw6ruMFzFaKDPpon"
+          },
+          "requests": [
+            {
+              "device_id": "90000000-0000-4000-8000-000000000009",
+              "platform": "ios",
+              "model": "iPhone12,1",
+              "public_key": "BNZak5d8qj0bCBhS_1ennkZfFmBXcwS66tUF3TpIWJzzUBheiVNy32Ih6joTdVfkc_3bZ1XwW9UHw8Uz_OnJEoU",
+              "proof": "Uc9PyxT7x8a7QdZXLdvS0Fa7r1OKS-s3QJ3S1BnNAjI",
+              "nonce_commitment": "9Bu9HClvBtLeReHCvGTJ7mQraSZOxGFohRXKXVTjouo",
+              "member_nonce": "i2ifuFPeUZHV3-3Fg2yVxxByCC0h1Anl3bzmtCtz-rc",
+              "joiner_nonce": "GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGho",
+              "created_at": 1767225540000
+            }
+          ]
+        },
+        "kind": "add_camera",
+        "reads": [
+          {
+            "device_id": "90000000-0000-4000-8000-000000000009",
+            "code": null,
+            "approvable": null,
+            "gets": null,
+            "code_as_a_members": null,
+            "code_as_a_cameras": null
+          }
+        ],
+        "why": "no \"joins_as\" at all, as a request on another kind of invite has: no code"
+      },
+      {
+        "name": "a_proof_from_before",
+        "holder": "at_1",
+        "now": 1767225600000,
+        "invite": {
+          "id": "adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "kind": "add_camera",
+          "created_by": "d0000000-0000-4000-8000-00000000000d",
+          "created_at": 1767225480000,
+          "expires_at": 1767226080000,
+          "sealed_token": {
+            "sealed": "BAAAAAFJLBSGJt-FVB8nWU7ETAKLuOJ2FzOvzIhebiXvHAU3OIHMZ4_WkiARJYE-uGogBTd7n-dE5ZIOPr9fY_0rqPgZZOhuxmzHAMBsKr9vEMFqCR6YYroNTdmq-WBvpz1RrE-d01oPJYjqLRF0onLUUO7zu1DhfKwLrw6ruMFzFaKDPpon"
+          },
+          "requests": [
+            {
+              "device_id": "90000000-0000-4000-8000-000000000009",
+              "platform": "ios",
+              "model": "iPhone12,1",
+              "public_key": "BNZak5d8qj0bCBhS_1ennkZfFmBXcwS66tUF3TpIWJzzUBheiVNy32Ih6joTdVfkc_3bZ1XwW9UHw8Uz_OnJEoU",
+              "proof": "ND5K0MrOLLEM5zvQ6nsGzlJrpcAncz7rEMi85jCSOPY",
+              "joins_as": "camera",
+              "nonce_commitment": "9Bu9HClvBtLeReHCvGTJ7mQraSZOxGFohRXKXVTjouo",
+              "member_nonce": "i2ifuFPeUZHV3-3Fg2yVxxByCC0h1Anl3bzmtCtz-rc",
+              "joiner_nonce": "GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGho",
+              "created_at": 1767225540000
+            }
+          ]
+        },
+        "kind": "add_camera",
+        "reads": [
+          {
+            "device_id": "90000000-0000-4000-8000-000000000009",
+            "code": null,
+            "approvable": null,
+            "gets": null,
+            "code_as_a_members": null,
+            "code_as_a_cameras": null
+          }
+        ],
+        "why": "\"joins_as\" said, and the proof a member invite's request makes (petcam.invite.proof.v1), which says nothing of how it asks: no code"
+      },
+      {
+        "name": "listed_twice",
+        "holder": "at_1",
+        "now": 1767225600000,
+        "invite": {
+          "id": "adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "kind": "add_camera",
+          "created_by": "d0000000-0000-4000-8000-00000000000d",
+          "created_at": 1767225480000,
+          "expires_at": 1767226080000,
+          "sealed_token": {
+            "sealed": "BAAAAAFJLBSGJt-FVB8nWU7ETAKLuOJ2FzOvzIhebiXvHAU3OIHMZ4_WkiARJYE-uGogBTd7n-dE5ZIOPr9fY_0rqPgZZOhuxmzHAMBsKr9vEMFqCR6YYroNTdmq-WBvpz1RrE-d01oPJYjqLRF0onLUUO7zu1DhfKwLrw6ruMFzFaKDPpon"
+          },
+          "requests": [
+            {
+              "device_id": "90000000-0000-4000-8000-000000000009",
+              "platform": "ios",
+              "model": "iPhone12,1",
+              "public_key": "BNZak5d8qj0bCBhS_1ennkZfFmBXcwS66tUF3TpIWJzzUBheiVNy32Ih6joTdVfkc_3bZ1XwW9UHw8Uz_OnJEoU",
+              "proof": "Uc9PyxT7x8a7QdZXLdvS0Fa7r1OKS-s3QJ3S1BnNAjI",
+              "joins_as": "camera",
+              "nonce_commitment": "9Bu9HClvBtLeReHCvGTJ7mQraSZOxGFohRXKXVTjouo",
+              "member_nonce": "i2ifuFPeUZHV3-3Fg2yVxxByCC0h1Anl3bzmtCtz-rc",
+              "joiner_nonce": "GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGho",
+              "created_at": 1767225540000
+            },
+            {
+              "device_id": "90000000-0000-4000-8000-000000000009",
+              "platform": "ios",
+              "model": "iPhone12,1",
+              "public_key": "BNZak5d8qj0bCBhS_1ennkZfFmBXcwS66tUF3TpIWJzzUBheiVNy32Ih6joTdVfkc_3bZ1XwW9UHw8Uz_OnJEoU",
+              "proof": "Uc9PyxT7x8a7QdZXLdvS0Fa7r1OKS-s3QJ3S1BnNAjI",
+              "joins_as": "camera",
+              "nonce_commitment": "9Bu9HClvBtLeReHCvGTJ7mQraSZOxGFohRXKXVTjouo",
+              "member_nonce": "i2ifuFPeUZHV3-3Fg2yVxxByCC0h1Anl3bzmtCtz-rc",
+              "joiner_nonce": "GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGho",
+              "created_at": 1767225570000
+            }
+          ]
+        },
+        "kind": "add_camera",
+        "reads": [
+          {
+            "device_id": "90000000-0000-4000-8000-000000000009",
+            "code": "617 644",
+            "approvable": null,
+            "gets": "keys",
+            "code_as_a_members": null,
+            "code_as_a_cameras": null
+          },
+          {
+            "device_id": "90000000-0000-4000-8000-000000000009",
+            "code": "617 644",
+            "approvable": null,
+            "gets": "keys",
+            "code_as_a_members": null,
+            "code_as_a_cameras": null
+          }
+        ],
+        "why": "the same request listed twice: both show one code, and the person comparing can't tell by it which device is in their hand, so neither is approved"
+      },
+      {
+        "name": "past_its_ten_minutes",
+        "holder": "at_1",
+        "now": 1767226080000,
+        "invite": {
+          "id": "adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "kind": "add_camera",
+          "created_by": "d0000000-0000-4000-8000-00000000000d",
+          "created_at": 1767225480000,
+          "expires_at": 1767226080000,
+          "sealed_token": {
+            "sealed": "BAAAAAFJLBSGJt-FVB8nWU7ETAKLuOJ2FzOvzIhebiXvHAU3OIHMZ4_WkiARJYE-uGogBTd7n-dE5ZIOPr9fY_0rqPgZZOhuxmzHAMBsKr9vEMFqCR6YYroNTdmq-WBvpz1RrE-d01oPJYjqLRF0onLUUO7zu1DhfKwLrw6ruMFzFaKDPpon"
+          },
+          "requests": [
+            {
+              "device_id": "90000000-0000-4000-8000-000000000009",
+              "platform": "ios",
+              "model": "iPhone12,1",
+              "public_key": "BNZak5d8qj0bCBhS_1ennkZfFmBXcwS66tUF3TpIWJzzUBheiVNy32Ih6joTdVfkc_3bZ1XwW9UHw8Uz_OnJEoU",
+              "proof": "Uc9PyxT7x8a7QdZXLdvS0Fa7r1OKS-s3QJ3S1BnNAjI",
+              "joins_as": "camera",
+              "nonce_commitment": "9Bu9HClvBtLeReHCvGTJ7mQraSZOxGFohRXKXVTjouo",
+              "member_nonce": "i2ifuFPeUZHV3-3Fg2yVxxByCC0h1Anl3bzmtCtz-rc",
+              "joiner_nonce": "GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGho",
+              "created_at": 1767225540000
+            },
+            {
+              "device_id": "2ca1a748-46c3-82c3-a872-c637b3a6697b",
+              "platform": "web",
+              "model": "Mac",
+              "browser": "Chrome",
+              "public_key": "BLaB1k6uPY0VSpL161GqqF_pv2VRNXL4VHCxMHara6blzVWq8r58KC2kTq4ZW91J_j3oYenaMLEiNX2k-B0EsUw",
+              "proof": "4Kl3hB6Nswb_HXIOFDvr9bVyiQWcCESxceZLt3684X0",
+              "joins_as": "temporary_camera",
+              "nonce_commitment": "_b9gbxPfNUmth7oQqxGb-EUl-LP2_l8S1MlGsLXyWu0",
+              "member_nonce": "7rXIMQRejwvIx9VyyIK0Lf2q94a2JmJ53LaF_etm8ew",
+              "joiner_nonce": "HR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0",
+              "created_at": 1767225540000
+            }
+          ]
+        },
+        "kind": "add_camera",
+        "reads": [
+          {
+            "device_id": "90000000-0000-4000-8000-000000000009",
+            "code": null,
+            "approvable": null,
+            "gets": null,
+            "code_as_a_members": null,
+            "code_as_a_cameras": null
+          },
+          {
+            "device_id": "2ca1a748-46c3-82c3-a872-c637b3a6697b",
+            "code": null,
+            "approvable": null,
+            "gets": null,
+            "code_as_a_members": null,
+            "code_as_a_cameras": null
+          }
+        ],
+        "why": "at the end its maker sealed in, ten minutes after it was made"
+      },
+      {
+        "name": "past_the_servers_end",
+        "holder": "at_1",
+        "now": 1767225600000,
+        "invite": {
+          "id": "adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "kind": "add_camera",
+          "created_by": "d0000000-0000-4000-8000-00000000000d",
+          "created_at": 1767225480000,
+          "expires_at": 1767225599999,
+          "sealed_token": {
+            "sealed": "BAAAAAFJLBSGJt-FVB8nWU7ETAKLuOJ2FzOvzIhebiXvHAU3OIHMZ4_WkiARJYE-uGogBTd7n-dE5ZIOPr9fY_0rqPgZZOhuxmzHAMBsKr9vEMFqCR6YYroNTdmq-WBvpz1RrE-d01oPJYjqLRF0onLUUO7zu1DhfKwLrw6ruMFzFaKDPpon"
+          },
+          "requests": [
+            {
+              "device_id": "90000000-0000-4000-8000-000000000009",
+              "platform": "ios",
+              "model": "iPhone12,1",
+              "public_key": "BNZak5d8qj0bCBhS_1ennkZfFmBXcwS66tUF3TpIWJzzUBheiVNy32Ih6joTdVfkc_3bZ1XwW9UHw8Uz_OnJEoU",
+              "proof": "Uc9PyxT7x8a7QdZXLdvS0Fa7r1OKS-s3QJ3S1BnNAjI",
+              "joins_as": "camera",
+              "nonce_commitment": "9Bu9HClvBtLeReHCvGTJ7mQraSZOxGFohRXKXVTjouo",
+              "member_nonce": "i2ifuFPeUZHV3-3Fg2yVxxByCC0h1Anl3bzmtCtz-rc",
+              "joiner_nonce": "GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGho",
+              "created_at": 1767225540000
+            },
+            {
+              "device_id": "2ca1a748-46c3-82c3-a872-c637b3a6697b",
+              "platform": "web",
+              "model": "Mac",
+              "browser": "Chrome",
+              "public_key": "BLaB1k6uPY0VSpL161GqqF_pv2VRNXL4VHCxMHara6blzVWq8r58KC2kTq4ZW91J_j3oYenaMLEiNX2k-B0EsUw",
+              "proof": "4Kl3hB6Nswb_HXIOFDvr9bVyiQWcCESxceZLt3684X0",
+              "joins_as": "temporary_camera",
+              "nonce_commitment": "_b9gbxPfNUmth7oQqxGb-EUl-LP2_l8S1MlGsLXyWu0",
+              "member_nonce": "7rXIMQRejwvIx9VyyIK0Lf2q94a2JmJ53LaF_etm8ew",
+              "joiner_nonce": "HR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0",
+              "created_at": 1767225540000
+            }
+          ]
+        },
+        "kind": "add_camera",
+        "reads": [
+          {
+            "device_id": "90000000-0000-4000-8000-000000000009",
+            "code": null,
+            "approvable": null,
+            "gets": null,
+            "code_as_a_members": null,
+            "code_as_a_cameras": null
+          },
+          {
+            "device_id": "2ca1a748-46c3-82c3-a872-c637b3a6697b",
+            "code": null,
+            "approvable": null,
+            "gets": null,
+            "code_as_a_members": null,
+            "code_as_a_cameras": null
+          }
+        ],
+        "why": "the server's listing ends it sooner: the sooner of the two counts"
+      },
+      {
+        "name": "after_a_key_change",
+        "holder": "at_2",
+        "now": 1767225600000,
+        "invite": {
+          "id": "adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "kind": "add_camera",
+          "created_by": "d0000000-0000-4000-8000-00000000000d",
+          "created_at": 1767225480000,
+          "expires_at": 1767226080000,
+          "sealed_token": {
+            "sealed": "BAAAAAFJLBSGJt-FVB8nWU7ETAKLuOJ2FzOvzIhebiXvHAU3OIHMZ4_WkiARJYE-uGogBTd7n-dE5ZIOPr9fY_0rqPgZZOhuxmzHAMBsKr9vEMFqCR6YYroNTdmq-WBvpz1RrE-d01oPJYjqLRF0onLUUO7zu1DhfKwLrw6ruMFzFaKDPpon"
+          },
+          "requests": [
+            {
+              "device_id": "90000000-0000-4000-8000-000000000009",
+              "platform": "ios",
+              "model": "iPhone12,1",
+              "public_key": "BNZak5d8qj0bCBhS_1ennkZfFmBXcwS66tUF3TpIWJzzUBheiVNy32Ih6joTdVfkc_3bZ1XwW9UHw8Uz_OnJEoU",
+              "proof": "Uc9PyxT7x8a7QdZXLdvS0Fa7r1OKS-s3QJ3S1BnNAjI",
+              "joins_as": "camera",
+              "nonce_commitment": "9Bu9HClvBtLeReHCvGTJ7mQraSZOxGFohRXKXVTjouo",
+              "member_nonce": "i2ifuFPeUZHV3-3Fg2yVxxByCC0h1Anl3bzmtCtz-rc",
+              "joiner_nonce": "GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGho",
+              "created_at": 1767225540000
+            },
+            {
+              "device_id": "2ca1a748-46c3-82c3-a872-c637b3a6697b",
+              "platform": "web",
+              "model": "Mac",
+              "browser": "Chrome",
+              "public_key": "BLaB1k6uPY0VSpL161GqqF_pv2VRNXL4VHCxMHara6blzVWq8r58KC2kTq4ZW91J_j3oYenaMLEiNX2k-B0EsUw",
+              "proof": "4Kl3hB6Nswb_HXIOFDvr9bVyiQWcCESxceZLt3684X0",
+              "joins_as": "temporary_camera",
+              "nonce_commitment": "_b9gbxPfNUmth7oQqxGb-EUl-LP2_l8S1MlGsLXyWu0",
+              "member_nonce": "7rXIMQRejwvIx9VyyIK0Lf2q94a2JmJ53LaF_etm8ew",
+              "joiner_nonce": "HR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0",
+              "created_at": 1767225540000
+            }
+          ]
+        },
+        "kind": null,
+        "reads": [
+          {
+            "device_id": "90000000-0000-4000-8000-000000000009",
+            "code": null,
+            "approvable": null,
+            "gets": null,
+            "code_as_a_members": null,
+            "code_as_a_cameras": null
+          },
+          {
+            "device_id": "2ca1a748-46c3-82c3-a872-c637b3a6697b",
+            "code": null,
+            "approvable": null,
+            "gets": null,
+            "code_as_a_members": null,
+            "code_as_a_cameras": null
+          }
+        ],
+        "why": "the home has moved to epoch 2: the token no longer opens"
+      },
+      {
+        "name": "a_members_token_listed_as_this_kind",
+        "holder": "at_1",
+        "now": 1767225600000,
+        "invite": {
+          "id": "adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "kind": "add_camera",
+          "created_by": "d0000000-0000-4000-8000-00000000000d",
+          "created_at": 1767225480000,
+          "expires_at": 1767312480000,
+          "sealed_token": {
+            "sealed": "BAAAAAHoiN6byjrIjWZpKjkPkfkSAxau3apsBhRliUyk8Qe91vTHpmaWRkz1lVMTQEzg0XxEFq9c_7FX9KbIqDe56ohEoRv7ksVIHU0z94wiWXpqvNqSaczrSKBpOFLoF-a-UzpHQC2dS2D09yB1Wk6bfw"
+          },
+          "requests": [
+            {
+              "device_id": "90000000-0000-4000-8000-000000000009",
+              "platform": "ios",
+              "model": "iPhone12,1",
+              "public_key": "BNZak5d8qj0bCBhS_1ennkZfFmBXcwS66tUF3TpIWJzzUBheiVNy32Ih6joTdVfkc_3bZ1XwW9UHw8Uz_OnJEoU",
+              "proof": "Uc9PyxT7x8a7QdZXLdvS0Fa7r1OKS-s3QJ3S1BnNAjI",
+              "joins_as": "camera",
+              "nonce_commitment": "9Bu9HClvBtLeReHCvGTJ7mQraSZOxGFohRXKXVTjouo",
+              "member_nonce": "i2ifuFPeUZHV3-3Fg2yVxxByCC0h1Anl3bzmtCtz-rc",
+              "joiner_nonce": "GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGho",
+              "created_at": 1767225540000
+            },
+            {
+              "device_id": "2ca1a748-46c3-82c3-a872-c637b3a6697b",
+              "platform": "web",
+              "model": "Mac",
+              "browser": "Chrome",
+              "public_key": "BLaB1k6uPY0VSpL161GqqF_pv2VRNXL4VHCxMHara6blzVWq8r58KC2kTq4ZW91J_j3oYenaMLEiNX2k-B0EsUw",
+              "proof": "4Kl3hB6Nswb_HXIOFDvr9bVyiQWcCESxceZLt3684X0",
+              "joins_as": "temporary_camera",
+              "nonce_commitment": "_b9gbxPfNUmth7oQqxGb-EUl-LP2_l8S1MlGsLXyWu0",
+              "member_nonce": "7rXIMQRejwvIx9VyyIK0Lf2q94a2JmJ53LaF_etm8ew",
+              "joiner_nonce": "HR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0",
+              "created_at": 1767225540000
+            }
+          ]
+        },
+        "kind": "member",
+        "reads": [
+          {
+            "device_id": "90000000-0000-4000-8000-000000000009",
+            "code": null,
+            "approvable": null,
+            "gets": null,
+            "code_as_a_members": null,
+            "code_as_a_cameras": null
+          },
+          {
+            "device_id": "2ca1a748-46c3-82c3-a872-c637b3a6697b",
+            "code": null,
+            "approvable": null,
+            "gets": null,
+            "code_as_a_members": null,
+            "code_as_a_cameras": null
+          }
+        ],
+        "why": "a member invite's token under a listing that says add_camera: by what was sealed it's a member's, and the requests' proofs are this kind's, so neither path shows a code"
+      },
+      {
+        "name": "a_cameras_token_listed_as_this_kind",
+        "holder": "at_1",
+        "now": 1767225600000,
+        "invite": {
+          "id": "adda0000-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+          "kind": "add_camera",
+          "created_by": "d0000000-0000-4000-8000-00000000000d",
+          "created_at": 1767225480000,
+          "expires_at": 1767226080000,
+          "sealed_token": {
+            "sealed": "BAAAAAFA9H9WIkl_glBdJu2ZrmtBCWsjDEqpYrld4PnKj5gmoTDyz9yzoMYyGIbl0aj25lpl4KUfxdWygQWoFTruH40tTQRA1ywfFmpAXdv1irmkyIursOb8kMNulv3az9ZEU4yNs1Y8QPowIZyj2EpJ8WlvaQ37PzzwtXdltOFzYpE"
+          },
+          "requests": [
+            {
+              "device_id": "90000000-0000-4000-8000-000000000009",
+              "platform": "ios",
+              "model": "iPhone12,1",
+              "public_key": "BNZak5d8qj0bCBhS_1ennkZfFmBXcwS66tUF3TpIWJzzUBheiVNy32Ih6joTdVfkc_3bZ1XwW9UHw8Uz_OnJEoU",
+              "proof": "Uc9PyxT7x8a7QdZXLdvS0Fa7r1OKS-s3QJ3S1BnNAjI",
+              "joins_as": "camera",
+              "nonce_commitment": "9Bu9HClvBtLeReHCvGTJ7mQraSZOxGFohRXKXVTjouo",
+              "member_nonce": "i2ifuFPeUZHV3-3Fg2yVxxByCC0h1Anl3bzmtCtz-rc",
+              "joiner_nonce": "GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGho",
+              "created_at": 1767225540000
+            },
+            {
+              "device_id": "2ca1a748-46c3-82c3-a872-c637b3a6697b",
+              "platform": "web",
+              "model": "Mac",
+              "browser": "Chrome",
+              "public_key": "BLaB1k6uPY0VSpL161GqqF_pv2VRNXL4VHCxMHara6blzVWq8r58KC2kTq4ZW91J_j3oYenaMLEiNX2k-B0EsUw",
+              "proof": "4Kl3hB6Nswb_HXIOFDvr9bVyiQWcCESxceZLt3684X0",
+              "joins_as": "temporary_camera",
+              "nonce_commitment": "_b9gbxPfNUmth7oQqxGb-EUl-LP2_l8S1MlGsLXyWu0",
+              "member_nonce": "7rXIMQRejwvIx9VyyIK0Lf2q94a2JmJ53LaF_etm8ew",
+              "joiner_nonce": "HR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0",
+              "created_at": 1767225540000
+            }
+          ]
+        },
+        "kind": "camera",
+        "reads": [
+          {
+            "device_id": "90000000-0000-4000-8000-000000000009",
+            "code": null,
+            "approvable": null,
+            "gets": null,
+            "code_as_a_members": null,
+            "code_as_a_cameras": null
+          },
+          {
+            "device_id": "2ca1a748-46c3-82c3-a872-c637b3a6697b",
+            "code": null,
+            "approvable": null,
+            "gets": null,
+            "code_as_a_members": null,
+            "code_as_a_cameras": null
+          }
+        ],
+        "why": "a camera invite's token under a listing that says add_camera: by what was sealed it's a camera invite's, and the page's proof is this kind's, so neither path shows a code"
+      }
+    ]
+  },
+  "approval": {
+    "how": "What each is handed, as the invite's approval always is: `approval_mac` is base64url(HMAC(HKDF(token, \"petcam.invite.approve.v1\"), invite id|device id|epoch|approver's public key|what was wrapped)). The app takes its keyring (GET /v1/household/keyring) and the page its pass (GET /v1/me/pass) only if that MAC holds under the link's token for its own id, and each opens only as what it is: a keyring never as a pass, a pass never as a keyring.",
+    "approver": {
+      "device_id": "d0000000-0000-4000-8000-00000000000d",
+      "private_key": "ISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISE",
+      "public_key": "BEYtuhrk_BqWi02s8gzdbb4frjSqlxUUpj00BcPRz9ODtYu7CMEzg0KMWFPHHEyFHhNLBWgh5Gj-Cpd6v0MT3eE"
+    },
+    "app": {
+      "what": "the home's keyring, every epoch, wrapped for the app's key (keyring-v1.json), with the ephemeral key given",
+      "aad": "petcam.keyring.v1|11111111-2222-4333-8444-555555555555|90000000-0000-4000-8000-000000000009|1",
+      "ephemeral_private_key": "W_eZfMS6bkHiFS25A1WqxlqvHXRn68Z777MO13L2CuA",
+      "plaintext": "{\"householdID\":\"11111111-2222-4333-8444-555555555555\",\"name\":\"Home\",\"epochs\":[{\"epoch\":0,\"secret\":\"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=\"},{\"epoch\":1,\"secret\":\"ERERERERERERERERERERERERERERERERERERERERERE=\",\"proof\":\"iAwEedO2CagAVT2yehIb2SNM6zUr38izOF1chS4Fwr0=\"}]}",
+      "listed": {
+        "epoch": 1,
+        "from_device_id": "d0000000-0000-4000-8000-00000000000d",
+        "from_public_key": "BEYtuhrk_BqWi02s8gzdbb4frjSqlxUUpj00BcPRz9ODtYu7CMEzg0KMWFPHHEyFHhNLBWgh5Gj-Cpd6v0MT3eE",
+        "from_attestation": null,
+        "wrapped": "BIMFR6_Tez3-YJ9-sJVQ6AuKAZ1AqgGkOP3syH3RxOvlKXhe4ZjAhzifJtBMgH-JBSmaPR-dZZIPIS_MNYA90Ao.2t16_0Zhhvoso16V06DzeMrOOIQXtp0MP1ivPM8ns-bVduZOqL7OT1BR_c9jrdqIm9XRWh1ZZV71Qb2x91cBauNhix1A-hctG0GhwQ7RkRNFzhAAQXp5--xeXTxApTZv1vnl143QCbOtNpIXYvbjJpBL64XsjgBw9S_Bqe07cKPsfg98SjJdtJtoEkWtrWYx0g4TEdpi-9KHL0mSmlVSsWk09D9ODJ9KLmQ-0u9BA3wVPPaBq0qpYbOzay8oKFufYuCP_oV8yKjwI85OacPMTKb8pWQqOD2lEGwKg5i4Bf3p3tUpyTOkkbXCHY8cO78F0MgRiDPjmU6GOeBj2lj2alTLiO_3UMvCjK5hMWYF3AA1Z6TXtJaUCQJH1rieDA",
+        "approval_mac": "E2SfE3d_cwuC-wQzm30vgN6Phc2W3YMXgKnZlddsBrU",
+        "created_at": 1767225600000
+      }
+    },
+    "page": {
+      "what": "a pass, wrapped for the page's key (temporary-camera-v1.json), with the ephemeral key given",
+      "aad": "petcam.campass.v1|11111111-2222-4333-8444-555555555555|2ca1a748-46c3-82c3-a872-c637b3a6697b|1",
+      "ephemeral_private_key": "xloV48qpoKcZSaFgl9ThOyrKNrl1UEGpdRbgUym9QgI",
+      "plaintext": "{\"secret\":\"G6o_s-JQWrj0xwwUaHLfDfhQoWS1F8m5XUncMP-vWXk\",\"epoch\":1,\"started_at\":1767225600000,\"ends_at\":1767312000000,\"latest_end\":1767830400000,\"started_by_name\":\"Maya Lopez\"}",
+      "listed": {
+        "epoch": 1,
+        "from_device_id": "d0000000-0000-4000-8000-00000000000d",
+        "from_public_key": "BEYtuhrk_BqWi02s8gzdbb4frjSqlxUUpj00BcPRz9ODtYu7CMEzg0KMWFPHHEyFHhNLBWgh5Gj-Cpd6v0MT3eE",
+        "pass": "BCMDxOw1-_Zq8TT_rEjIZAFUk6GpbQuRXrMr7ZdVrmBoqHm1S2lSBwDKxuwWsUnu0yWRZHjtaEUOionLz7l1kWI.dg8yicWQbb5AdpN9V8djIkolSFiR06a8GkfChkfUPycEbIdcG_u3eZ0hQ_B8hporqtti_gfw9msI5huMjwMTeU5YiIOvEW4QjTNlya9y9RoWmlqeyxWZT3_kKRmiu1iQHAOBbo9faX_Mdn7qzoQBEH9lQdeeXTI4uwJwbxYTmpxtMOR82EsstuaAYkzK1Obekv8m5hgB8uhdwIBtQUZ11btyo4XMEG2nUEVrLetktxBFgWTSd9s0zWl1puPoAeU",
+        "approval_mac": "lRPt29b598OT3d_lKsdlQmnTw_AoFa-krJDGKzWfOcQ",
+        "created_at": 1767225600000
+      },
+      "taken_at": 1767225660000
+    }
+  },
+  "browsers": {
+    "how": "What a page may say its browser is when it registers (POST /v1/devices, `browser`, beside its `model`), and what an app shows of one: one of `known`, exactly, or nothing. The Worker keeps whatever it's given, as it does a model, and lists it with the device's requests; so an app shows only a word it knows, and for anything else the device alone.",
+    "known": [
+      "Chrome",
+      "Safari",
+      "Edge",
+      "Firefox",
+      "Samsung Internet",
+      "Opera"
+    ],
+    "cases": [
+      {
+        "browser": "Chrome",
+        "shows": "Chrome",
+        "why": "one of the words"
+      },
+      {
+        "browser": "Safari",
+        "shows": "Safari",
+        "why": "one of the words"
+      },
+      {
+        "browser": "Edge",
+        "shows": "Edge",
+        "why": "one of the words"
+      },
+      {
+        "browser": "Firefox",
+        "shows": "Firefox",
+        "why": "one of the words"
+      },
+      {
+        "browser": "Samsung Internet",
+        "shows": "Samsung Internet",
+        "why": "one of the words"
+      },
+      {
+        "browser": "Opera",
+        "shows": "Opera",
+        "why": "one of the words"
+      },
+      {
+        "browser": "chrome",
+        "shows": null,
+        "why": "held to the words exactly: not in other letters"
+      },
+      {
+        "browser": "Google Chrome",
+        "shows": null,
+        "why": "not the word"
+      },
+      {
+        "browser": "Brave",
+        "shows": null,
+        "why": "a browser with no word: the page says none, and the app shows only the device"
+      },
+      {
+        "browser": "Chrome ",
+        "shows": null,
+        "why": "with a space"
+      },
+      {
+        "browser": "",
+        "shows": null,
+        "why": "nothing"
+      },
+      {
+        "browser": null,
+        "shows": null,
+        "why": "none said"
+      }
+    ]
+  },
+  "asked": {
+    "how": "What a viewer shows of a request beside its code, before Approve: what the asker says it is, and how it asks (\"iPhone 11 · as a camera\", \"Chrome on a Mac · as a temporary camera for a day\"). The words are the asker's own, never checked, so they say what it claims, not what it is: the code and the device in the person's hand are the check. `model_word` and `browser_word` are what an app shows of a page's (`TemporaryCamera.models`, `browsers`); an app's model is shown as each app names one. `gets` is what Approve hands over.",
+    "cases": [
+      {
+        "of": "app",
+        "platform": "ios",
+        "model": "iPhone12,1",
+        "browser": null,
+        "joins_as": "camera",
+        "gets": "keys",
+        "model_word": null,
+        "browser_word": null,
+        "why": "an app: its platform and its model as it registered (Apple's identifier, which an Apple app names from its own table: \"iPhone 11\"), as a camera"
+      },
+      {
+        "of": "page",
+        "platform": "web",
+        "model": "Mac",
+        "browser": "Chrome",
+        "joins_as": "temporary_camera",
+        "gets": "pass",
+        "model_word": "Mac",
+        "browser_word": "Chrome",
+        "why": "the page: its browser and its device, each one of the words a page may say (\"Chrome on a Mac\"), as a temporary camera for a day"
+      },
+      {
+        "of": "page",
+        "platform": "web",
+        "model": "Pixel 9",
+        "browser": "Brave",
+        "joins_as": "temporary_camera",
+        "gets": "pass",
+        "model_word": null,
+        "browser_word": null,
+        "why": "a page that says no word an app knows for either: the app shows its own (\"Temporary camera\"), never the server's"
+      },
+      {
+        "of": "page",
+        "platform": "web",
+        "model": "Android phone",
+        "browser": null,
+        "joins_as": "temporary_camera",
+        "gets": "pass",
+        "model_word": "Android phone",
+        "browser_word": null,
+        "why": "a page that says no browser: the device alone"
+      }
+    ]
+  },
+  "registration": {
+    "how": "The page registering (POST /v1/devices) with what it can tell: `browser` is new beside the rest, a `web` device's alone, and optional. From any other platform it is passed over.",
+    "body": {
+      "role": "camera",
+      "platform": "web",
+      "public_key": "BLaB1k6uPY0VSpL161GqqF_pv2VRNXL4VHCxMHara6blzVWq8r58KC2kTq4ZW91J_j3oYenaMLEiNX2k-B0EsUw",
+      "model": "Mac",
+      "browser": "Chrome",
+      "app_version": "web (2)"
+    },
+    "device_id": "2ca1a748-46c3-82c3-a872-c637b3a6697b"
+  }
+}

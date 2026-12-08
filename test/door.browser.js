@@ -75,7 +75,7 @@ function openPage(h, opened) {
             if (camera?.running) camera.end('elsewhere');
             devices.close();
             root.remove();
-            document.body.classList.remove('lit');
+            document.body.classList.remove('lit', 'credited');
             document.title = 'Pet Cam Pro camera page: tests';
         },
     };

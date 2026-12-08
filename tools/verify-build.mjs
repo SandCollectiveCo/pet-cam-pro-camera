@@ -10,18 +10,32 @@
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { APPLE_APP_SITE_PATH, appleAppSiteAssociation } from './app-site.mjs';
 import { build } from './build.mjs';
 import { RELEASE_LIMITS, ReleaseError, checkRelease, checkServed, makeCheckKey, problemsWithList, releaseDocument, signRelease } from './release.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-/** Every file in a folder, by name, with its bytes. @param {string} folder @returns {Map<string, Buffer>} */
+/** What the check says while the App Store badge is the placeholder (src/ui/badge.js): a build that can't ship. */
+export const BADGE_PLACEHOLDER = "the App Store badge is a placeholder, not Apple's artwork: put Apple's file in with node tools/badge.mjs <download-on-the-app-store.svg>";
+
+/** Every file under a folder, by its path from there with "/" between names (as a release lists it), with its bytes, in order. @param {string} folder @returns {Map<string, Buffer>} */
 export function filesIn(folder) {
-    return new Map(readdirSync(folder).sort().map((name) => [name, readFileSync(path.join(folder, name))]));
+    /** @type {[string, Buffer][]} */
+    const found = [];
+    const walk = (under) => {
+        for (const name of readdirSync(path.join(folder, under))) {
+            const relative = under ? `${under}/${name}` : name;
+            if (statSync(path.join(folder, relative)).isDirectory()) walk(relative);
+            else found.push([relative, readFileSync(path.join(folder, relative))]);
+        }
+    };
+    walk('');
+    return new Map(found.sort((a, b) => (a[0] < b[0] ? -1 : 1)));
 }
 
 /** Builds twice, apart, and says whether the two are the same bytes. */
@@ -52,6 +66,7 @@ export async function problemsIn(folder) {
     const problems = [];
     const files = filesIn(folder);
     const config = await import(pathToFileURL(path.join(here, '..', 'src', 'config.js')).href);
+    const badge = await import(pathToFileURL(path.join(here, '..', 'src', 'ui', 'badge.js')).href);
     const api = new URL(config.API);
     const text = (name) => files.get(name)?.toString('utf8') ?? '';
     const page = text('index.html');
@@ -105,8 +120,12 @@ export async function problemsIn(folder) {
         'something that could play a sound': /\bel\(\s*['"`]audio['"`]|createElement\(\s*['"`]audio['"`]|\bAudioContext\b|\bnew\s+Audio\b|\.ontrack\b|addEventListener\(\s*['"`]track['"`]/,
     };
     for (const [what, pattern] of Object.entries(forbidden)) if (pattern.test(script)) problems.push(`the script has ${what}`);
-    // The only addresses in it: the Worker's, its own origin's, and the names of standards (a header extension's, SVG's).
-    const allowed = [api.origin, config.PAGE_ORIGIN, 'http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time', 'http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01', 'http://www.w3.org/2000/svg'];
+    // The only addresses in it: the Worker's, its own origin's, the names of standards (a header extension's, SVG's), and
+    // the app's App Store listing, which the badge links to and nothing loads from.
+    const allowed = [api.origin, config.PAGE_ORIGIN, 'http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time', 'http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01', 'http://www.w3.org/2000/svg', config.APP_STORE];
+    // Apple's badge, as src/ui/badge.js has it: a placeholder can't ship, and what ships is what the source carries.
+    if (badge.APP_STORE_BADGE.placeholder) problems.push(BADGE_PLACEHOLDER);
+    if (!script.includes('data:image/svg+xml;base64,') || !script.includes(`base64: '${badge.APP_STORE_BADGE.base64}'`)) problems.push("the script doesn't carry the badge src/ui/badge.js has");
     for (const [address] of script.matchAll(/\b(?:https?|wss?):\/\/[^\s'"`)]+/g)) if (!allowed.some((ok) => address.startsWith(ok))) problems.push(`the script names an address it has no business with: ${address}`);
     const reaches = (script.match(/navigator\.mediaDevices/g) ?? []).length;
     if (reaches !== 1) problems.push(`the script reaches for the browser's cameras in ${reaches} places: it does in one, its entry`);
@@ -145,10 +164,23 @@ export async function problemsIn(folder) {
         }
     }
     for (const [name, bytes] of files) if (bytes.includes(13)) problems.push(`${name} has a carriage return in it`);
+
+    // ---- Nothing but the page's own files, and the app-site file as the contract has it ----
+    const own = (name) => name === 'index.html' || name === 'release.json' || /^camera\.[0-9a-f]{16}\.(?:js|css)$/.test(name) || name === APPLE_APP_SITE_PATH;
+    for (const name of files.keys()) if (!own(name)) problems.push(`the build holds ${name}, which isn't one of the page's files`);
+    if (config.PAGE_PATH === '/') {
+        // Release's app, for the address with a fragment, and nothing else (tools/app-site.mjs).
+        if (!files.has(APPLE_APP_SITE_PATH)) problems.push(`the build has no ${APPLE_APP_SITE_PATH}`);
+        else if (text(APPLE_APP_SITE_PATH) !== appleAppSiteAssociation(config.PAGE_PATH)) problems.push(`${APPLE_APP_SITE_PATH} isn't the one the contract names: Release's app, for the address with a fragment, and nothing else`);
+    } else if (files.has(APPLE_APP_SITE_PATH)) problems.push(`${APPLE_APP_SITE_PATH} is in a build for a page under a path, where Apple never reads it`);
+    // Data for the system, never anything the page loads.
+    if (page.includes('.well-known')) problems.push('index.html names the app-site file');
+
     // As a viewer's app would check it before showing a code. Unsigned, a
     // build is turned away for that and for nothing else; signed, it would
     // be taken, and its files are what its address would have to serve.
-    if (problems.length === 0) problems.push(...(await problemsForAViewer(folder, config)));
+    // The placeholder badge alone doesn't keep the rest of the check from running.
+    if (problems.every((problem) => problem === BADGE_PLACEHOLDER)) problems.push(...(await problemsForAViewer(folder, config)));
     return problems;
 }
 

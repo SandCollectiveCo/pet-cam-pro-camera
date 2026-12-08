@@ -17,6 +17,7 @@ import { Turned } from '../src/join/door.js';
  * @param {{
  *   relay: import('./relay.js').Relay,
  *   arrive?: 'link' | 'kept' | 'nothing' | 'over',
+ *   oneLink?: boolean,
  *   startedBy?: string | null,
  *   lastsMs?: number,
  *   latestMs?: number,
@@ -27,7 +28,7 @@ import { Turned } from '../src/join/door.js';
  *   iceServers?: RTCIceServer[],
  *   relayReports?: ('taken' | 'used up' | 'refused' | 'unreachable')[],
  *   now?: () => number,
- * }} how `limits` null: the home has no plan that allows the camera; `clockOffMs` null: the Worker doesn't say its time
+ * }} how `limits` null: the home has no plan that allows the camera; `clockOffMs` null: the Worker doesn't say its time; `oneLink` false: a camera invite's link, not one link (the default)
  */
 export async function standInDoor(how) {
     const now = how.now ?? (() => Date.now());
@@ -70,6 +71,7 @@ export async function standInDoor(how) {
             const kind = how.arrive ?? 'link';
             if (kind === 'kept') return { kind, pass, seen: {} };
             if (kind === 'over') return { kind, why: 'time' };
+            if (kind === 'link') return { kind, oneLink: how.oneLink ?? true };
             return { kind };
         },
         join: (onCode) => new Promise((resolve, reject) => {

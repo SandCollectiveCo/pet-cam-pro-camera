@@ -4,9 +4,10 @@
 // socket by a one-use ticket, carried by the stand-in socket in dev/relay.js.
 //
 // It also plays a home's member from the other side: it makes a camera
-// invite, answers a request, works out the code a member shows, and
-// approves with a pass wrapped for the page's key and the approval's MAC,
-// made as an app makes them. Everything a member holds here (a device key,
+// invite or one link ("Add a camera"), answers a request, works out the
+// code a member shows (only for a request whose proof holds, over how it
+// asked on one link), and approves with a pass wrapped for the page's key
+// and the approval's MAC, made as an app makes them. Everything a member holds here (a device key,
 // a camera's secret) is made up for the test and was never anyone's: there
 // is no home's key anywhere in it, since a page never sees one.
 //
@@ -262,13 +263,15 @@ export class StandInWorker {
     async register(body) {
         if (body?.platform !== 'web') throw new Said(400, 'invalid_request');
         if (body.role !== 'camera' || !isPublicKey(body.public_key) || typeof body.model !== 'string' || body.model.length > 64 || typeof body.app_version !== 'string') throw new Said(400, 'invalid_request');
+        // Its browser, optional (One link, The page's browser): kept as it's given, as a model is.
+        if (body.browser !== undefined && (typeof body.browser !== 'string' || body.browser.length > 64)) throw new Said(400, 'invalid_request');
         // A `web` device's id is its key's, never the Worker's pick: unless a test has it lie.
         const id = this.faults.anotherId ? randomId() : await cameraIdOf(fromB64url(body.public_key));
         if (this.faults.keyInUse > 0 || this.devices.has(id)) {
             if (this.faults.keyInUse > 0) this.faults.keyInUse -= 1;
             throw new Said(409, 'key_in_use');
         }
-        const device = { id, platform: 'web', role: 'camera', model: body.model, appVersion: body.app_version, publicKey: body.public_key, householdId: null, endsAt: null, createdAt: this.now() };
+        const device = { id, platform: 'web', role: 'camera', model: body.model, browser: body.browser ?? null, appVersion: body.app_version, publicKey: body.public_key, householdId: null, endsAt: null, createdAt: this.now() };
         this.devices.set(id, device);
         return respond(201, { device: this.row(device), session: this.session(id) });
     }
@@ -280,14 +283,21 @@ export class StandInWorker {
             if (!BASE64URL_32.test(body?.token_check ?? '') || !isPublicKey(body?.public_key) || typeof body?.proof !== 'string' || !BASE64URL_32.test(body?.nonce_commitment ?? '')) throw new Said(400, 'invalid_request');
             if (!invite) throw new Said(404, 'invite_not_found');
             if (invite.usedAt !== null || invite.expiresAt <= this.now()) throw new Said(410, 'invite_expired');
+            // How it asks: required on one link (`camera` or `temporary_camera`), and nowhere else.
+            if (invite.kind === 'add_camera' ? body.joins_as !== 'camera' && body.joins_as !== 'temporary_camera' : body.joins_as !== undefined) throw new Said(400, 'invalid_request');
             if (body.token_check !== invite.tokenHash) throw new Said(403, 'invalid_invite');
-            // A `web` device asks only on a camera invite, and with its own row's key.
-            if (device.platform === 'web' && invite.kind !== 'camera') throw new Said(403, 'invalid_invite');
+            // A `web` device asks only on a camera invite or one link, and there only as a temporary camera; with its own row's key.
+            if (device.platform === 'web' && (invite.kind === 'add_camera' ? body.joins_as !== 'temporary_camera' : invite.kind !== 'camera')) throw new Said(403, 'invalid_invite');
             if (body.public_key !== device.publicKey) throw new Said(400, 'invalid_request');
+            if (body.joins_as === 'temporary_camera') {
+                // Said when it asks, before any code: the home's plan has no temporary camera, or the home has one already.
+                if (!invite.home.limits) throw new Said(402, 'plan_required');
+                if (this.hasTemporaryCamera(invite.home, device.id)) throw new Said(409, 'temporary_camera_exists');
+            }
             const held = invite.requests.get(device.id);
             if (held && held.status === 'pending' && held.publicKey !== body.public_key) throw new Said(409, 'commitment_reused');
             if (!held || held.status === 'pending') {
-                invite.requests.set(device.id, { deviceId: device.id, publicKey: body.public_key, proof: body.proof, commitment: body.nonce_commitment, memberNonce: null, joinerNonce: null, status: 'pending', asks: (held?.asks ?? 0) + 1 });
+                invite.requests.set(device.id, { deviceId: device.id, publicKey: body.public_key, proof: body.proof, joinsAs: body.joins_as ?? null, commitment: body.nonce_commitment, memberNonce: null, joinerNonce: null, status: 'pending', asks: (held?.asks ?? 0) + 1 });
             }
             return respond(201, { status: invite.requests.get(device.id).status });
         }
@@ -398,16 +408,34 @@ export class StandInWorker {
             limits: how.limits === undefined ? { liveHeight: 1080, relayHeight: 720 } : how.limits,
             relaySeconds: how.relaySeconds ?? 36_000, relayLeft: how.relaySeconds ?? 36_000, relayed: [],
             iceServers: how.iceServers ?? [{ urls: ['stun:stun.cloudflare.com:3478'] }], clockOffMs: how.clockOffMs ?? 0,
+            // A temporary camera the home has already, on another device than any here.
+            temporaryCamera: how.temporaryCamera ?? false,
         };
         this.homes.set(home.id, home);
         return home;
     }
 
+    /** Whether a home has a temporary camera, other than `deviceId`. @param {any} home @param {string} deviceId */
+    hasTemporaryCamera(home, deviceId) {
+        if (home.temporaryCamera) return true;
+        return [...this.devices.values()].some((device) => device.id !== deviceId && device.householdId === home.id && device.endsAt !== null && device.endsAt > this.now());
+    }
+
     /** A camera invite, good for ten minutes, and its link for a page at `page`. @param {any} home @param {{ lastsMs?: number }} [how] */
     cameraInvite(home, how = {}) {
+        return this.invite(home, 'camera', 3, how);
+    }
+
+    /** One link, "Add a camera" (docs/API.md, One link): an invite of its own kind, good for ten minutes, whose link is version 4. @param {any} home @param {{ lastsMs?: number }} [how] */
+    addCameraInvite(home, how = {}) {
+        return this.invite(home, 'add_camera', 4, how);
+    }
+
+    /** @param {any} home @param {'camera' | 'add_camera'} kind @param {number} version @param {{ lastsMs?: number }} how */
+    invite(home, kind, version, how) {
         const id = randomId();
         const token = randomBytes(32);
-        const invite = { id, home, kind: 'camera', tokenHash: '', expiresAt: this.now() + (how.lastsMs ?? 600_000), usedAt: null, requests: new Map(), token };
+        const invite = { id, home, kind, tokenHash: '', expiresAt: this.now() + (how.lastsMs ?? 600_000), usedAt: null, requests: new Map(), token };
         this.invites.set(id, invite);
         const ready = inviteTokenHash(token).then((hash) => {
             invite.tokenHash = hash;
@@ -415,7 +443,7 @@ export class StandInWorker {
         return {
             id, token, ready,
             /** @param {string} page */
-            link: (page) => `${page}#${b64url(new TextEncoder().encode(JSON.stringify({ v: 3, i: id, t: b64url(token) })))}`,
+            link: (page) => `${page}#${b64url(new TextEncoder().encode(JSON.stringify({ v: version, i: id, t: b64url(token) })))}`,
         };
     }
 
@@ -432,13 +460,23 @@ export class StandInWorker {
         request.memberNonce = b64url(randomBytes(32));
     }
 
-    /** The code a member shows for the request on an invite, once its nonce is revealed: null before. Shown only for a request whose id is its key's. @param {string} inviteId */
+    /**
+     * The code a member shows for the request on an invite, once its nonce
+     * is revealed: null before. Shown, as a member shows one, only for a
+     * request whose id is its key's and whose proof holds: on one link, over
+     * asking as a temporary camera (`petcam.invite.proof.v2`); on a camera
+     * invite, version 1.
+     * @param {string} inviteId
+     */
     async codeOn(inviteId) {
         const invite = this.invites.get(inviteId);
         const request = this.requestOn(inviteId);
         if (!invite || !request?.memberNonce || !request.joinerNonce) return null;
         if (request.deviceId !== (await cameraIdOf(fromB64url(request.publicKey)))) return null;
-        const keys = await inviteKeys(Uint8Array.from(invite.token));
+        const joinsAs = invite.kind === 'add_camera' ? 'temporary_camera' : null;
+        if (request.joinsAs !== joinsAs) return null;
+        const keys = await inviteKeys(Uint8Array.from(invite.token), joinsAs);
+        if ((await keys.proof(invite.id, request.publicKey, request.commitment)) !== request.proof) return null;
         return keys.code(invite.id, request.publicKey, fromB64url(request.joinerNonce), request.memberNonce);
     }
 

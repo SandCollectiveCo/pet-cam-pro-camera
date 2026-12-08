@@ -27,6 +27,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from './build.mjs';
 import { signList } from './release-key.mjs';
 import { ReleaseError, checkRelease, checkServed, readReleaseKeys, releaseDocument } from './release.mjs';
+import { APP_STORE_BADGE } from '../src/ui/badge.js';
 import { filesIn } from './verify-build.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -46,10 +47,12 @@ export class SignError extends Error {
 
 /**
  * Builds, signs, checks and writes a release document.
- * @param {{ key?: string | null, keys?: string, out?: string, dist?: string, sign?: (list: string, how: { key?: string | null, reason?: string }) => Promise<{ key: string, sig: string }> }} [how] `sign` stands in for the release key in a test
+ * @param {{ key?: string | null, keys?: string, out?: string, dist?: string, sign?: (list: string, how: { key?: string | null, reason?: string }) => Promise<{ key: string, sig: string }>, badge?: { placeholder: boolean } }} [how] `sign` stands in for the release key in a test, and `badge` for src/ui/badge.js's, so a test can sign while the badge is the placeholder; the command line passes neither
  * @returns {Promise<{ release: number, page: string, files: number, key: string, out: string, signatures: number }>}
  */
 export async function signRelease(how = {}) {
+    // A page with the placeholder badge can't ship (tools/verify-build.mjs), so no release number is spent on one.
+    if ((how.badge ?? APP_STORE_BADGE).placeholder) throw new SignError("The App Store badge is still the placeholder (src/ui/badge.js): put Apple's file in first with node tools/badge.mjs <download-on-the-app-store.svg>. Nothing was signed.");
     const keysFile = how.keys ?? DEFAULT_KEYS;
     const out = how.out ?? DEFAULT_OUT;
     const known = readReleaseKeys(readFileSync(keysFile, 'utf8'));

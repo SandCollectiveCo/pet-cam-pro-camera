@@ -22,6 +22,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startDevServer } from '../dev/server.mjs';
+import { badgeSource } from '../src/ui/badge.js';
 import { WORDS } from '../src/words.js';
 import { build } from '../tools/build.mjs';
 import { launchChrome } from '../tools/cdp.mjs';
@@ -41,7 +42,10 @@ const { files } = await build();
 const tampered = path.join(root, '.tmp', 'tampered');
 rmSync(tampered, { recursive: true, force: true });
 mkdirSync(tampered, { recursive: true });
-for (const file of files) copyFileSync(path.join(root, 'dist', file.path), path.join(tampered, file.path));
+for (const file of files) {
+    mkdirSync(path.dirname(path.join(tampered, file.path)), { recursive: true });
+    copyFileSync(path.join(root, 'dist', file.path), path.join(tampered, file.path));
+}
 const script = files.find((file) => file.path.endsWith('.js')).path;
 writeFileSync(path.join(tampered, script), readFileSync(path.join(tampered, script), 'utf8').replace("live: 'Live'", "live: 'Lyve'"));
 
@@ -104,6 +108,10 @@ try {
     check((await page.evaluate("fetch('http://127.0.0.1:9/').then(() => 'fetched', (error) => error.name)")) === 'TypeError', 'a fetch to anywhere but the Worker is refused');
     check((await page.evaluate("new Promise((resolve) => { const socket = new WebSocket('ws://127.0.0.1:9/'); socket.onerror = () => resolve('refused'); socket.onopen = () => resolve('open'); })")) === 'refused', 'a socket to anywhere but the Worker is refused');
     check((await page.evaluate("(() => { const d = document.createElement('div'); d.setAttribute('style', 'color: rgb(1, 2, 3)'); document.body.append(d); return getComputedStyle(d).color; })()")) !== 'rgb(1, 2, 3)', 'a style written into an element is refused');
+    // The App Store badge is a data: image from the page's own script: the policy lets it draw, and nothing from elsewhere.
+    const drawn = (source) => page.evaluate(`new Promise((resolve) => { const image = new Image(); image.onload = () => resolve(image.naturalWidth); image.onerror = () => resolve(-1); image.src = ${JSON.stringify(source)}; })`);
+    check((await drawn(badgeSource())) > 0, 'the App Store badge, a data: image, draws under the policy');
+    check((await drawn('http://127.0.0.1:9/badge.svg')) === -1, 'an image from anywhere else is refused');
     await sleep(200);
     const refusals = page.log.slice(before).filter((entry) => /Content Security Policy|TrustedHTML|Trusted Type/i.test(entry.text));
     check(refusals.length >= 5, `and each refusal was the policy's own (${refusals.length} of them logged)`);

@@ -54,6 +54,13 @@ export function isLeftOut(agent) {
  * @property {import('./rtc/terms.js').Terms} [terms] a test's alone
  */
 
+/** What the page says when the door didn't let it in: some words depend on the device. @param {unknown} error @param {import('./device.js').DeviceKind} device */
+function turnedWords(error, device) {
+    const said = error instanceof Turned ? WORDS.turned[error.why] : undefined;
+    if (typeof said === 'function') return said(device);
+    return typeof said === 'string' ? said : WORDS.turned.expired;
+}
+
 /** Whether this browser can be a camera on the apps' terms. @param {World} world */
 export function canBeACamera(world) {
     if (isLeftOut(world.agent)) return false;
@@ -91,12 +98,14 @@ export function runApp(world) {
             camera = makeCamera(world, screen, arrival.pass, arrival.seen);
             await begin(world, screen, camera, true);
         } else {
-            screen.show({ kind: 'joining', code: null });
+            const oneLink = arrival.oneLink;
+            screen.show({ kind: 'joining', code: null, oneLink });
             let pass;
             try {
-                pass = await world.door.join((code) => screen.show({ kind: 'joining', code }));
+                pass = await world.door.join((code) => screen.show({ kind: 'joining', code, oneLink }));
             } catch (error) {
-                screen.show({ kind: 'message', text: error instanceof Turned ? WORDS.turned[error.why] : WORDS.turned.expired });
+                // Turned away for want of a plan, it says to get the app, and shows Apple's badge where the app is out.
+                screen.show({ kind: 'message', text: turnedWords(error, device), badge: error instanceof Turned && error.why === 'plan_required' });
                 return;
             }
             camera = makeCamera(world, screen, pass, {});

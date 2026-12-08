@@ -83,6 +83,14 @@ const STATES = {
     'unsupported': { page: { kind: 'message', text: WORDS.unsupported } },
     'turned-down': { page: { kind: 'message', text: WORDS.turned.denied } },
     'code-too-old': { page: { kind: 'message', text: WORDS.turned.expired } },
+    // One link ("Add a camera"): its first screen where the app is out for the device, and what it says when it asks (WORDS.md).
+    'one-link-asking-iphone': { page: { kind: 'joining', code: null, oneLink: true }, device: 'iphone' },
+    'one-link-code-iphone': { page: { kind: 'joining', code: '862 673', oneLink: true }, device: 'iphone' },
+    'one-link-code-mac': { page: { kind: 'joining', code: '862 673', oneLink: true }, device: 'mac' },
+    'one-link-code': { page: { kind: 'joining', code: '862 673', oneLink: true } },
+    'no-plan-to-ask-iphone': { page: { kind: 'message', text: WORDS.turned.plan_required(deviceKind({ userAgent: AGENTS.iphone })), badge: true }, device: 'iphone' },
+    'no-plan-to-ask': { page: { kind: 'message', text: WORDS.turned.plan_required(deviceKind({ userAgent: AGENTS.phone })), badge: true } },
+    'one-already': { page: { kind: 'message', text: WORDS.turned.temporary_camera_exists } },
 };
 
 const root = document.getElementById('page');

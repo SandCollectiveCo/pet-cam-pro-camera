@@ -15,6 +15,21 @@ import { Refused, isObject, object, optional, reader, required } from '../wire/r
 
 /** The longest a request waits for its answer. */
 export const ANSWER_WITHIN_MS = 20_000;
+
+/**
+ * What the page registers with (`POST /v1/devices`): a `web` camera, its
+ * key, its model, and its browser where it says one (docs/API.md, One link,
+ * The page's browser; vectors/add-camera-v1.json, `registration`), which is
+ * otherwise left out rather than sent empty.
+ * @param {{ publicKey: string, model: string, browser?: string | null, appVersion: string }} device
+ */
+export function registration(device) {
+    return {
+        role: 'camera', platform: 'web', public_key: device.publicKey, model: device.model,
+        ...(typeof device.browser === 'string' ? { browser: device.browser } : {}),
+        app_version: device.appVersion,
+    };
+}
 /** A session is refreshed this long before its access token runs out. */
 const REFRESH_AHEAD_MS = 60_000;
 const BASE64URL_32 = /^[A-Za-z0-9_-]{43}$/;
@@ -233,10 +248,10 @@ export class WorkerApi {
      * Gives the id the Worker gave it and its session, which the door holds
      * to its key's before it keeps either. Throws `WorkerSaid` with
      * `key_in_use` for a key that already has a row.
-     * @param {{ publicKey: string, model: string, appVersion: string }} device
+     * @param {{ publicKey: string, model: string, browser?: string | null, appVersion: string }} device
      */
     async register(device) {
-        const answer = await this.send('POST', '/v1/devices', { role: 'camera', platform: 'web', model: device.model, app_version: device.appVersion, public_key: device.publicKey });
+        const answer = await this.send('POST', '/v1/devices', registration(device));
         const registered = readRegistered(WorkerApi.expect(answer, [200, 201]));
         if (!registered) throw new WorkerSaid(answer.status, 'unreadable');
         return registered;
@@ -250,7 +265,7 @@ export class WorkerApi {
 
     // ---- Asking with a camera invite -----------------------------------------
 
-    /** `POST /v1/invites/:id/requests`. @param {string} inviteId @param {{ token_check: string, public_key: string, proof: string, nonce_commitment: string }} body */
+    /** `POST /v1/invites/:id/requests`: on one link with how it asks. @param {string} inviteId @param {{ token_check: string, public_key: string, proof: string, nonce_commitment: string, joins_as?: string }} body */
     async ask(inviteId, body) {
         const read = readRequest(WorkerApi.expect(await this.authed('POST', `/v1/invites/${inviteId}/requests`, body), [200, 201]));
         if (!read) throw new WorkerSaid(201, 'unreadable');

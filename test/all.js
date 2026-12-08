@@ -7,6 +7,7 @@ import './hpke.test.js';
 import './invite.test.js';
 import './wire.test.js';
 import './temporary-camera.test.js';
+import './add-camera.test.js';
 import './names.test.js';
 import './browsers.test.js';
 import './capture.test.js';

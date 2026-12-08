@@ -95,6 +95,39 @@ button:focus-visible {
     font-variant-numeric: tabular-nums;
 }
 
+/* Apple's App Store badge: 40 pixels high, Apple's least for a screen, in its own
+   proportions, with a quarter of its height clear around it, and nothing drawn over it. */
+.badge {
+    display: inline-block;
+    margin: 10px;
+    line-height: 0;
+}
+
+.badge img {
+    display: block;
+    height: 40px;
+    width: auto;
+}
+
+/* Apple's credit line, wherever its badge shows: small, at the page's foot,
+   with room kept above it so nothing is drawn over it. */
+body.credited #page {
+    padding-bottom: calc(72px + env(safe-area-inset-bottom));
+}
+
+.credit {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    margin: 0;
+    padding: 0 calc(22px + env(safe-area-inset-right)) 0 calc(22px + env(safe-area-inset-left));
+    color: var(--faint);
+    font-size: 12px;
+    line-height: 1.35;
+    text-align: center;
+}
+
 .primary {
     align-self: stretch;
     padding: 15px 18px;

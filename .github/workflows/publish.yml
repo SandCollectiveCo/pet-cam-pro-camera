@@ -45,6 +45,9 @@ jobs:
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: dist
+          # The app-site file is in .well-known/, which this action leaves out unless told: it's in the signed list, so
+          # a viewer's check fetches it, and a release served without it would be turned away (file_missing).
+          include-hidden-files: true
 
   deploy:
     needs: build

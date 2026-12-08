@@ -2,14 +2,18 @@
 // docs/WEB-CAMERA.md § 3): the one a release's page uses.
 //
 //   1. The link, read from the page's own address (src/join/link.js), whose
-//      fragment the page's entry has already taken out of the address. The
-//      token becomes keys at once and is wiped: no token is ever kept.
+//      fragment the page's entry has already taken out of the address: one
+//      link ("Add a camera"), or a camera invite's. The token becomes keys
+//      at once and is wiped: no token is ever kept.
 //   2. A key pair the browser makes and won't read out, and the id it makes
-//      (src/join/id.js). The page registers as a `web` camera with that key
-//      and takes the answer only if the Worker gave it that id.
+//      (src/join/id.js). The page registers as a `web` camera with that key,
+//      its model and, where it can tell, its browser, and takes the answer
+//      only if the Worker gave it that id.
 //   3. It asks with the invite as any device does: its proof, a commitment
 //      to a nonce, the nonce revealed once a member has answered, and the
-//      six digits both devices show.
+//      six digits both devices show. On one link it asks as a temporary
+//      camera, and its proof says so; there a home whose plan has no
+//      temporary camera, or that has one already, is said at once.
 //   4. Approved, it takes its pass in the contract's order (src/join/
 //      pass.js), keeps the keys it gives, and forgets the secret.
 //   5. Its socket opens with a one-use ticket in the bearer token's place;
@@ -30,7 +34,7 @@ import { ANSWER_WITHIN_MS, NoSession, Unreachable, WorkerApi, WorkerSaid } from 
 import { Turned, goneBecause } from './door.js';
 import { cameraIdOf } from './id.js';
 import { KEPT_KEY, readKept, toKeep } from './kept.js';
-import { readCameraInviteLink } from './link.js';
+import { readPageLink } from './link.js';
 import { takePass } from './pass.js';
 
 /** How often a request is asked after. */
@@ -58,7 +62,8 @@ const NEW_KEYS_AT_MOST = 2;
  * @property {new (url: string) => WebSocket} WebSocket
  * @property {{ now: () => number, setTimeout: (fn: () => void, ms: number) => unknown, clearTimeout: (id: any) => void }} clock
  * @property {string} model what it registers as: one of the eight words (src/device.js)
- * @property {string} appVersion "web (1)"
+ * @property {string | null} [browser] its browser, where the page can tell: one of the six words (src/device.js), or none said
+ * @property {string} appVersion "web (2)"
  * @property {Partial<Timing>} [timing] a test's alone: the same steps, sooner
  */
 
@@ -80,7 +85,7 @@ export class WorkerDoor {
         this.timing = { askEveryMs: ASK_EVERY_MS, askAtMostEveryMs: ASK_AT_MOST_EVERY_MS, askForAtMostMs: ASK_FOR_AT_MOST_MS, leaveWaitsMs: LEAVE_WAITS_MS, answerWithinMs: ANSWER_WITHIN_MS, ...options.timing };
         this.api = new WorkerApi({ api: options.api, fetch: options.fetch, clock: options.clock, onSession: (session) => this.sessionChanged(session), answerWithinMs: this.timing.answerWithinMs });
         /** The link it was opened with, until `arrive` reads it. */
-        this.opened = readCameraInviteLink(options.opened, options.page);
+        this.opened = readPageLink(options.opened, options.page);
         /** A link, read, for a page that holds nothing yet. @type {{ inviteId: string, invite: Awaited<ReturnType<typeof inviteKeys>> } | null} */
         this.link = null;
         /** @type {import('./kept.js').Held | null} */
@@ -100,8 +105,8 @@ export class WorkerDoor {
     async arrive() {
         const opened = this.opened;
         this.opened = null;
-        // The token becomes keys, and is wiped: the page holds no token.
-        const link = opened ? { inviteId: opened.inviteId, invite: await inviteKeys(opened.token) } : null;
+        // The token becomes keys, and is wiped: the page holds no token. They carry how it asks: as a temporary camera on one link.
+        const link = opened ? { inviteId: opened.inviteId, invite: await inviteKeys(opened.token, opened.joinsAs) } : null;
         const held = await this.load();
         if (held?.camera) {
             // A camera this browser already is. A link opened now starts nothing: a page is one camera, and this one carries on until it ends.
@@ -124,11 +129,11 @@ export class WorkerDoor {
                 held.asking = await this.askingWith(link);
                 await this.save();
             }
-            return { kind: 'link' };
+            return { kind: 'link', oneLink: held.asking.invite.joinsAs !== null };
         }
         if (link) {
             this.link = link;
-            return { kind: 'link' };
+            return { kind: 'link', oneLink: link.invite.joinsAs !== null };
         }
         return { kind: 'nothing' };
     }
@@ -191,7 +196,7 @@ export class WorkerDoor {
         let wait = this.timing.askEveryMs;
         while (!held.session) {
             try {
-                const registered = await this.api.register({ publicKey: b64url(held.deviceKey.publicKey), model: this.options.model, appVersion: this.options.appVersion });
+                const registered = await this.api.register({ publicKey: b64url(held.deviceKey.publicKey), model: this.options.model, browser: this.options.browser ?? null, appVersion: this.options.appVersion });
                 // Its id is its key's. Under any other it takes nothing, the session included.
                 if (registered.deviceId !== held.deviceId) throw new Turned('invalid');
                 const { accessToken, refreshToken, expiresAt } = registered.session;
@@ -231,8 +236,7 @@ export class WorkerDoor {
             if (this.clock.now() >= giveUpAt) throw new Turned('expired');
             try {
                 if (!asking.asked) {
-                    const proof = await asking.invite.proof(asking.inviteId, publicKey, asking.commitment);
-                    await this.api.ask(asking.inviteId, { token_check: asking.invite.tokenHash, public_key: publicKey, proof, nonce_commitment: asking.commitment });
+                    await this.api.ask(asking.inviteId, await asking.invite.request(asking.inviteId, publicKey, asking.commitment));
                     asking.asked = true;
                     asking.memberNonce = null;
                     revealedFor = null;
@@ -271,6 +275,8 @@ export class WorkerDoor {
                 } else if (error instanceof WorkerSaid && error.code === 'not_answered') {
                     // A moment behind: on with asking.
                 } else if (error instanceof WorkerSaid && error.code === 'invalid_invite') throw new Turned('invalid');
+                // On one link, said when it asks, before any code: the home's plan has no temporary camera, or it has one already.
+                else if (error instanceof WorkerSaid && (error.code === 'plan_required' || error.code === 'temporary_camera_exists')) throw new Turned(error.code);
                 else throw new Turned('expired');
             }
             await this.sleep(wait);

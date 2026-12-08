@@ -12,6 +12,10 @@
 //                          integrity attribute covers every line that runs
 //                          (a browser checks nothing a module imports)
 //   camera.<hash>.css      its one stylesheet
+//   .well-known/apple-app-site-association
+//                          which app may open the page's links: Release's,
+//                          for its address with a fragment (tools/
+//                          app-site.mjs). The page never loads it
 //   release.json           the release document: the list of those files
 //                          with their lengths and hashes, as text, and its
 //                          signatures (tools/release.mjs has the format).
@@ -32,6 +36,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { APPLE_APP_SITE_PATH, appleAppSiteAssociation } from './app-site.mjs';
 import { RELEASE_LIMITS, isPageAddress, releaseDocument, releaseListText } from './release.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -199,14 +204,19 @@ export async function build(out = path.join(root, 'dist')) {
     });
     if (page.includes('\r')) throw new Error('index.html: line ends are \\n');
 
-    const written = [[scriptName, script], [styleName, style], ['index.html', page]].sort((a, b) => (a[0] < b[0] ? -1 : 1));
+    // The app-site file, beside the page's own, for a page at its origin's root, as the real one is.
+    const appSite = config.PAGE_PATH === '/' ? [[APPLE_APP_SITE_PATH, appleAppSiteAssociation(config.PAGE_PATH)]] : [];
+    const written = [[scriptName, script], [styleName, style], ['index.html', page], ...appSite].sort((a, b) => (a[0] < b[0] ? -1 : 1));
     const files = written.map(([name, text]) => ({ path: name, bytes: Buffer.byteLength(text), sha256: hash(text, 'sha256', 'hex'), integrity: integrity(text) }));
     // The list, as the text a signature is made over, for the page's own address.
     const list = releaseListText({ page: config.PAGE, release: config.RELEASE, entry: 'index.html', files });
 
     if (existsSync(out)) rmSync(out, { recursive: true, force: true });
     mkdirSync(out, { recursive: true });
-    for (const [name, text] of written) writeFileSync(path.join(out, name), text);
+    for (const [name, text] of written) {
+        mkdirSync(path.dirname(path.join(out, name)), { recursive: true });
+        writeFileSync(path.join(out, name), text);
+    }
     writeFileSync(path.join(out, 'release.json'), releaseDocument(list));
     return { out, files, list, page: config.PAGE, release: config.RELEASE };
 }

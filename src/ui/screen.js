@@ -8,7 +8,9 @@
 // browser's own elements and `textContent`: nothing here ever writes HTML
 // from text.
 
+import { APP_STORE } from '../config.js';
 import { WORDS } from '../words.js';
+import { APP_STORE_BADGE, badgeSource } from './badge.js';
 import { clockTime } from './when.js';
 
 /** How long the controls stay up after the last touch. */
@@ -18,8 +20,8 @@ const CLOCK_MOVES_EVERY_MS = 60_000;
 
 /**
  * What to show.
- * @typedef {{ kind: 'message', text: string }
- *   | { kind: 'joining', code: string | null }
+ * @typedef {{ kind: 'message', text: string, badge?: boolean }
+ *   | { kind: 'joining', code: string | null, oneLink?: boolean }
  *   | { kind: 'ready', startedBy: string | null, endsAt: number, starting: boolean, blocked: 'denied' | 'missing' | 'failed' | null, onStart: () => void }
  *   | { kind: 'camera', view: import('../camera/camera.js').CameraView, on: { stop: () => void, camera: (deviceId: string) => void, microphone: (deviceId: string) => void, ownMicrophone: () => void, tryAgain: () => void } }
  *   | { kind: 'ended', why: 'time' | 'home' | 'here' | 'gone' | 'over' | 'elsewhere' }} Page
@@ -71,6 +73,28 @@ export class Screen {
         if (className) element.className = className;
         if (text !== undefined && text !== null) element.textContent = text;
         return element;
+    }
+
+    /**
+     * Apple's "Download on the App Store" badge, unaltered, at 40 pixels high
+     * with a quarter of that clear around it (Apple's guidelines), leading
+     * to the app's listing. It opens in a tab of its own, so this page stays
+     * as it is, and tells the App Store nothing of where it came from. The
+     * image is a data: address from the page's own script: nothing is
+     * fetched to show it.
+     */
+    badge() {
+        const link = /** @type {HTMLAnchorElement} */ (this.el('a', 'badge'));
+        link.href = APP_STORE;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        const image = /** @type {HTMLImageElement} */ (this.el('img'));
+        image.src = badgeSource();
+        image.alt = WORDS.appStoreBadge;
+        image.width = APP_STORE_BADGE.width;
+        image.height = APP_STORE_BADGE.height;
+        link.append(image);
+        return link;
     }
 
     /** @param {string} className @param {string} text @param {() => void} onTap */
@@ -144,12 +168,23 @@ export class Screen {
         let parts;
         let lit = false;
         let centered = true;
+        /** Apple's badge shows, on a device the app is out for. */
+        let badged = false;
         switch (page.kind) {
             case 'message':
-                parts = [this.el('p', 'words', page.text)];
+                // The badge where the words say to get the app, on a device it's out for.
+                badged = Boolean(page.badge) && this.device.appIsOut;
+                parts = [this.el('p', 'words', page.text), badged ? this.badge() : null];
                 break;
             case 'joining':
-                parts = page.code === null ? [this.el('p', 'soft', WORDS.asking)] : [this.el('p', 'code', page.code), this.el('p', 'soft', WORDS.compare)];
+                // One link opens the app where it's installed and up to date, and this page anywhere else: where the app
+                // is out for the device, it says the camera is better there, with Apple's badge. The page can't tell
+                // whether the app is installed; the App Store says Open or Update where it is.
+                badged = Boolean(page.oneLink) && this.device.appIsOut;
+                parts = [
+                    ...(page.code === null ? [this.el('p', 'soft', WORDS.asking)] : [this.el('p', 'code', page.code), this.el('p', 'soft', WORDS.compare)]),
+                    ...(badged ? [this.el('p', 'soft', WORDS.betterInTheApp(this.device.this)), this.badge()] : []),
+                ];
                 break;
             case 'ready':
                 parts = this.ready(page);
@@ -163,7 +198,10 @@ export class Screen {
                 parts = lit ? this.controls(page) : [this.resting(page)];
                 break;
         }
+        // Wherever the badge shows, Apple's credit line goes with it, small at the page's foot.
+        if (badged) parts.push(this.el('p', 'credit', WORDS.appleCredit));
         this.doc.body.classList.toggle('lit', lit);
+        this.doc.body.classList.toggle('credited', badged);
         this.sheet.className = centered ? 'sheet center' : 'sheet';
         // Everything but the one element that has to stay put.
         for (const child of [...this.sheet.children]) if (child !== this.video) child.remove();

@@ -25,18 +25,18 @@ const PAGE = 'https://camera.example/';
 const SOON = { askEveryMs: 15, askAtMostEveryMs: 60, askForAtMostMs: 6_000, leaveWaitsMs: 250, answerWithinMs: 1_000 };
 const clock = { now: () => Date.now(), setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: (id) => clearTimeout(id) };
 
-/** A home with a camera invite on a stand-in Worker, and a way to open the page.
- * @param {{ home?: any, invite?: { lastsMs?: number }, store?: import('../src/crypto/store.js').Store }} [how] */
+/** A home with a camera invite on a stand-in Worker, or one link ("Add a camera"), and a way to open the page.
+ * @param {{ home?: any, invite?: { lastsMs?: number }, store?: import('../src/crypto/store.js').Store, oneLink?: boolean, browser?: string | null }} [how] */
 async function aHome(how = {}) {
     const relay = new Relay();
     const worker = new StandInWorker({ relay });
     const home = await worker.home(how.home);
-    const invite = worker.cameraInvite(home, how.invite);
+    const invite = how.oneLink ? worker.addCameraInvite(home, how.invite) : worker.cameraInvite(home, how.invite);
     await invite.ready;
     const store = how.store ?? memoryStore();
-    /** The page, opened at `opened`: a camera invite's link by default. @param {string} [opened] */
+    /** The page, opened at `opened`: the invite's link by default. @param {string} [opened] */
     const open = (opened = invite.link(PAGE)) => new WorkerDoor({
-        api: worker.api, page: PAGE, opened, store, fetch: worker.fetch, WebSocket: worker.WebSocket, clock, model: 'Android phone', appVersion: 'web (0)', timing: SOON,
+        api: worker.api, page: PAGE, opened, store, fetch: worker.fetch, WebSocket: worker.WebSocket, clock, model: 'Android phone', browser: how.browser ?? null, appVersion: 'web (0)', timing: SOON,
     });
     return { relay, worker, home, invite, store, open };
 }
@@ -76,7 +76,7 @@ test('gets in: registers under its key’s own id, asks, shows the code a member
     const h = await aHome();
     const token = Uint8Array.from(h.invite.token);
     const door = h.open();
-    assert.equal(await door.arrive(), { kind: 'link' });
+    assert.equal(await door.arrive(), { kind: 'link', oneLink: false });
     assert.equal(h.worker.calls, [], 'reading a link asks nothing of the Worker');
     const { pass, code, shown, memberKeys } = await approved(h, door, { name: 'Maya Lopez' });
 
@@ -136,7 +136,7 @@ test('carries on after a reload while it asks, without asking again, and shows t
     // Reloaded: the address has no link any more, and what it kept is the request.
     first.leaving = true;
     const again = h.open(PAGE);
-    assert.equal(await again.arrive(), { kind: 'link' });
+    assert.equal(await again.arrive(), { kind: 'link', oneLink: false });
     const shownAgain = [];
     const joining = again.join((c) => shownAgain.push(c));
     await until(() => shownAgain.length > 0, 'the code again', 5_000, 5);
@@ -147,6 +147,67 @@ test('carries on after a reload while it asks, without asking again, and shows t
     await h.worker.approveOn(h.invite.id);
     const pass = await joining;
     assert.equal(pass.cameraId, h.worker.requestOn(h.invite.id).deviceId);
+});
+
+test('gets in through one link: registers with its browser, asks as a temporary camera with the proof over that, and takes its pass', async () => {
+    const h = await aHome({ oneLink: true, browser: 'Chrome' });
+    const door = h.open();
+    assert.equal(await door.arrive(), { kind: 'link', oneLink: true });
+    const { pass, code, shown } = await approved(h, door);
+    const registered = h.worker.bodies.find((b) => b.call === 'POST /v1/devices').body;
+    assert.equal(Object.keys(registered).sort(), ['app_version', 'browser', 'model', 'platform', 'public_key', 'role']);
+    assert.equal([registered.model, registered.browser], ['Android phone', 'Chrome']);
+    // Asked as a temporary camera; the member showed its code only because the proof holds over that (dev/worker.js, codeOn).
+    const body = h.worker.bodies.find((b) => b.call === `POST /v1/invites/${h.invite.id}/requests`).body;
+    assert.equal(Object.keys(body).sort(), ['joins_as', 'nonce_commitment', 'proof', 'public_key', 'token_check']);
+    assert.equal([body.joins_as, h.worker.requestOn(h.invite.id).joinsAs], ['temporary_camera', 'temporary_camera']);
+    assert.equal([shown, isCode(code)], [[code], true]);
+    assert.equal(pass.cameraId, await cameraIdOf(fromB64url(registered.public_key)));
+    // The rest is a camera invite's: the pass taken under the invite's MAC, and no token kept.
+    const record = await h.store.get(KEPT_KEY);
+    assert.ok(record?.camera && record.asking === null);
+    assert.ok(!holdsAny(record, [Uint8Array.from(h.invite.token)]), 'the link’s token is never kept');
+});
+
+test('on one link, a plan with no temporary camera, or one already there, is said when it asks, before any code, and nothing is left behind', async () => {
+    for (const [home, why] of [[{ limits: null }, 'plan_required'], [{ temporaryCamera: true }, 'temporary_camera_exists']]) {
+        const h = await aHome({ oneLink: true, home });
+        const door = h.open();
+        await door.arrive();
+        const shown = [];
+        const error = await assert.throws(() => door.join((code) => shown.push(code)));
+        assert.equal([error instanceof Turned, error.why, shown], [true, why, []], why);
+        assert.equal([h.worker.requestOn(h.invite.id), h.worker.devices.size], [null, 0], `${why}: no request, and no device on the Worker`);
+        assert.ok(!(await h.store.get(KEPT_KEY)), `${why}: nothing kept`);
+    }
+    // A home whose temporary camera is still on: a second page, with a second link, is told so.
+    const h = await aHome({ oneLink: true });
+    const first = h.open();
+    await first.arrive();
+    await approved(h, first);
+    const second = h.worker.addCameraInvite(h.home);
+    await second.ready;
+    const other = new WorkerDoor({ api: h.worker.api, page: PAGE, opened: second.link(PAGE), store: memoryStore(), fetch: h.worker.fetch, WebSocket: h.worker.WebSocket, clock, model: 'Mac', browser: 'Safari', appVersion: 'web (0)', timing: SOON });
+    assert.equal(await other.arrive(), { kind: 'link', oneLink: true });
+    assert.equal((await assert.throws(() => other.join(() => {}))).why, 'temporary_camera_exists');
+});
+
+test('carries on after a reload while it asks on one link, still as a temporary camera', async () => {
+    const h = await aHome({ oneLink: true });
+    const first = h.open();
+    await first.arrive();
+    const shown = [];
+    first.join((code) => shown.push(code)).catch(() => {});
+    const code = await asked(h, shown);
+    first.leaving = true;
+    const again = h.open(PAGE);
+    assert.equal(await again.arrive(), { kind: 'link', oneLink: true }, 'what it kept says it asks on one link');
+    const shownAgain = [];
+    const joining = again.join((c) => shownAgain.push(c));
+    await until(() => shownAgain.length > 0, 'the code again', 5_000, 5);
+    assert.equal([shownAgain, h.worker.requestOn(h.invite.id).asks], [[code], 1]);
+    await h.worker.approveOn(h.invite.id);
+    assert.equal((await joining).cameraId, h.worker.requestOn(h.invite.id).deviceId);
 });
 
 test('carries on as the same camera after a reload, and a second link starts nothing', async () => {

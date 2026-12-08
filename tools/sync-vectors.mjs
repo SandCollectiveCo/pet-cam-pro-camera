@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
  * held to, and the two the contract pins for a temporary camera and for the
  * page's releases. accounts-v1 (signing in) and alerts-v1 (pushes) are for
  * devices that sign in and get alerts: a temporary camera does neither. */
-export const VECTOR_FILES = ['keys-v1', 'sealed-v1', 'keyring-v1', 'invite-v1', 'wire-v1', 'realtime-v1', 'temporary-camera-v1', 'page-release-v1'];
+export const VECTOR_FILES = ['keys-v1', 'sealed-v1', 'keyring-v1', 'invite-v1', 'wire-v1', 'realtime-v1', 'temporary-camera-v1', 'page-release-v1', 'add-camera-v1'];
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const copies = path.join(here, '..', 'vectors');

@@ -13,7 +13,7 @@
 
 import { runApp } from '../src/app.js';
 import { browserStore } from '../src/crypto/store.js';
-import { deviceKind } from '../src/device.js';
+import { browserName, deviceKind } from '../src/device.js';
 import { workerDoor } from '../src/join/worker-door.js';
 import { A_DRAWN_PHONE, DrawnDevices } from './drawn.js';
 import { realDevicesAreRefused, refuseRealDevices } from './guard.js';
@@ -46,7 +46,7 @@ const timers = {
 const devices = new DrawnDevices(document, A_DRAWN_PHONE);
 const door = workerDoor({
     api, page, opened, store: browserStore(), fetch: (url, init) => fetch(url, init), WebSocket: globalThis.WebSocket,
-    clock: timers, model: deviceKind(navigator).name, appVersion: 'web (0)',
+    clock: timers, model: deviceKind(navigator).name, browser: browserName(navigator), appVersion: 'web (0)',
 });
 // A dev build talks to this Mac alone: the relay addresses are asked for as
 // a release asks, and none is handed to a call that isn't on this Mac too

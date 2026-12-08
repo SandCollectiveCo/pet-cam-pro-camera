@@ -9,9 +9,11 @@ import { A_DRAWN_MAC, A_DRAWN_PHONE, DrawnDevices } from '../dev/drawn.js';
 import { Relay } from '../dev/relay.js';
 import { StandInViewer } from '../dev/viewer.js';
 import { runApp } from '../src/app.js';
+import { APP_STORE } from '../src/config.js';
 import { SealContext } from '../src/crypto/keys.js';
 import { unpackPeekFrame } from '../src/crypto/peek.js';
 import { randomId } from '../src/crypto/primitives.js';
+import { badgeSource } from '../src/ui/badge.js';
 import { readStatus } from '../src/wire/status.js';
 import { assert, note, sleep, suite, test, until, vectors } from './lib/harness.js';
 
@@ -68,7 +70,7 @@ async function opened(how = {}) {
             app.camera()?.end('here');
             devices.close();
             root.remove();
-            document.body.classList.remove('lit');
+            document.body.classList.remove('lit', 'credited');
             document.title = 'Pet Cam Pro camera page: tests';
         },
     };
@@ -293,6 +295,72 @@ test('says what it is where it cannot be a camera, and asks for nothing', async 
         assert.ok(iphone.text().endsWith('Start the camera Keeping this iPhone as a camera? Use the Pet Cam Pro app instead.'), iphone.text());
     } finally {
         iphone.close();
+    }
+});
+
+test("shows Apple's badge and its credit line on one link where the app is out, and nowhere else", async () => {
+    const CREDIT = 'Apple, iPhone, iPad, Mac and Apple Watch are trademarks of Apple Inc.';
+    /** The badge's link and image, and the credit line, as the page shows them. @param {Awaited<ReturnType<typeof opened>>} p */
+    const badgeOn = (p) => {
+        const link = p.root.querySelector('a.badge');
+        const image = link?.querySelector('img');
+        return {
+            link: link ? [link.getAttribute('href'), link.target, link.rel] : null,
+            image: image ? [image.getAttribute('src') === badgeSource(), image.alt, image.height] : null,
+            credit: [...p.root.querySelectorAll('.credit')].map((line) => line.textContent),
+            credited: document.body.classList.contains('credited'),
+        };
+    };
+    const SHOWN = { link: [APP_STORE, '_blank', 'noopener noreferrer'], image: [true, 'Download on the App Store', 40], credit: [CREDIT], credited: true };
+    const NONE = { link: null, image: null, credit: [], credited: false };
+
+    // One link on an iPhone: asking, then the code, each over the line that the app is better, Apple's badge to its listing, and the credit line.
+    const iphone = await opened({ agent: IPHONE, door: { approves: 'when told' } });
+    try {
+        await until(() => iphone.text().startsWith('Asking the viewer…'), 'the page to say it is asking', 2_000, 5);
+        assert.equal(iphone.text(), `Asking the viewer… This iPhone works better as a camera in the Pet Cam Pro app. ${CREDIT}`);
+        assert.equal(badgeOn(iphone), SHOWN);
+        // Apple's artwork draws, from the page's own data: address.
+        const image = /** @type {HTMLImageElement} */ (iphone.root.querySelector('a.badge img'));
+        await until(() => image.complete && image.naturalWidth > 0, 'the badge to draw', 2_000);
+        await until(() => iphone.text().startsWith('862 673'), 'the code');
+        assert.equal(iphone.text(), `862 673 Tap Approve on the viewer if it shows this code. This iPhone works better as a camera in the Pet Cam Pro app. ${CREDIT}`);
+        assert.equal(badgeOn(iphone), SHOWN);
+        // Approved, it's a camera to be: no badge, no credit line.
+        iphone.door.approve();
+        await until(() => iphone.text().includes('is borrowing'), 'the approved page');
+        assert.equal(badgeOn(iphone), NONE);
+    } finally {
+        iphone.close();
+    }
+    // A Mac whose viewer's plan has no temporary camera: the words to get the app, the badge and the credit line.
+    const mac = await opened({ agent: MAC, door: { approves: 'when told' } });
+    try {
+        await until(() => mac.text().startsWith('862 673'), 'the code');
+        mac.door.refuse('plan_required');
+        await until(() => mac.text().startsWith('A browser can be a camera'), 'the page to say a browser takes a plan');
+        assert.equal(mac.text(), `A browser can be a camera only on a Pet Cam Pro plan. Get the Pet Cam Pro app on this Mac, then open the link again. ${CREDIT}`);
+        assert.equal(badgeOn(mac), SHOWN);
+    } finally {
+        mac.close();
+    }
+    // Where the app isn't out, on a camera invite's link, and turned away for anything but the plan: the words alone.
+    const cases = [
+        [{ door: { approves: 'when told' } }, 'plan_required', 'A browser can be a camera only on a Pet Cam Pro plan.'],
+        [{ agent: IPHONE, door: { approves: 'when told', oneLink: false } }, 'denied', "The viewer didn't approve this camera."],
+        [{ agent: IPHONE, door: { approves: 'when told' } }, 'temporary_camera_exists', "There's a temporary camera already. End it on the viewer, then open the link again."],
+    ];
+    for (const [how, why, words] of cases) {
+        const p = await opened(how);
+        try {
+            await until(() => p.text().startsWith('862 673'), 'the code');
+            if (how.agent === undefined || how.door.oneLink === false) assert.equal([p.text(), badgeOn(p)], ['862 673 Tap Approve on the viewer if it shows this code.', NONE]);
+            p.door.refuse(why);
+            await until(() => p.text() === words, `the page to say "${words}" (it says: ${p.text()})`);
+            assert.equal(badgeOn(p), NONE);
+        } finally {
+            p.close();
+        }
     }
 });
 

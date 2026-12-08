@@ -6,11 +6,13 @@
  * This release's number: 1 for the first one published, and one higher for
  * each after it, never lower (a viewer's app refuses a release older than
  * one it has taken). It is the `release` of the signed list (tools/
- * build.mjs) and the number in the camera's `app_version`.
+ * build.mjs) and the number in the camera's `app_version`. Release 1 was
+ * published on 2026-11-25; release 2 reads one link ("Add a camera") and
+ * carries the app-site file.
  */
-export const RELEASE = 1;
+export const RELEASE = 2;
 
-/** What a camera says it is, in its status and when it registers: "web (1)". */
+/** What a camera says it is, in its status and when it registers: "web (2)". */
 export const APP_VERSION = `web (${RELEASE})`;
 
 /**
@@ -50,3 +52,8 @@ export const PAGE = `${PAGE_ORIGIN}${PAGE_PATH}`;
  * page may connect to (its Content-Security-Policy is written from this:
  * tools/build.mjs). */
 export const API = 'https://api.petcampro.com';
+
+/** The app's App Store listing, as the site links to it (site/public/
+ * index.html): where the App Store badge leads, in a tab of its own. A link
+ * the person taps, never an address the page fetches or loads anything from. */
+export const APP_STORE = 'https://apps.apple.com/app/id6829610706';

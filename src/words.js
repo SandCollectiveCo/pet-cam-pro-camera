@@ -1,9 +1,11 @@
 // Every word the page shows, in one place.
 //
 // Every one is picked: the plan's own (docs/WEB-CAMERA.md §§ 1, 4 and 5,
-// 2026-11-19), the apps' words for the same thing, and the rest, written
-// with the page and picked on 2026-11-24, each from two or three drafts.
-// WORDS.md lists them all. A new word is a draft until it's picked too.
+// 2026-11-19), the apps' words for the same thing, the rest, written with
+// the page and picked on 2026-11-24, each from two or three drafts, and
+// one link's, picked on 2026-11-26. Apple's are Apple's: its badge's own,
+// and the credit line that goes with it. WORDS.md lists them all. A new
+// word is a draft until it's picked too.
 //
 // The page says what happens, to which device: "this phone", never "it".
 // A label says what it is, with nothing under it.
@@ -28,12 +30,28 @@ export const WORDS = Object.freeze({
     asking: 'Asking the viewer…',
     /** Under the six digits; the apps say "Approve only if the codes match." on the other side. */
     compare: 'Tap Approve on the viewer if it shows this code.',
-    /** Turned down, or the code was used or too old. */
+    /** Turned down, or the code was used or too old; or, on one link, when it asked (picked 2026-11-26). */
     turned: Object.freeze({
         denied: "The viewer didn't approve this camera.",
         expired: 'That code has been used or is too old. Start again from the viewer.',
         invalid: "That link isn't one Pet Cam Pro made.",
+        /** The home's plan has no temporary camera. Where the app is out for the device, the link works in it on any plan.
+         * @param {import('./device.js').DeviceKind} device */
+        plan_required: (device) => (device.appIsOut
+            ? `A browser can be a camera only on a Pet Cam Pro plan. Get the Pet Cam Pro app on ${device.this}, then open the link again.`
+            : 'A browser can be a camera only on a Pet Cam Pro plan.'),
+        /** The home has a temporary camera already, and has one at a time. */
+        temporary_camera_exists: "There's a temporary camera already. End it on the viewer, then open the link again.",
     }),
+    /** On one link's first screen, where the app is out for the device, over Apple's badge (the owner's ask of 2026-11-26:
+     * "an app store badge saying it works better in the app"). Picked 2026-11-26.
+     * @param {string} device "this iPhone" */
+    betterInTheApp: (device) => `${device.charAt(0).toUpperCase()}${device.slice(1)} works better as a camera in the Pet Cam Pro app.`,
+    /** The badge's alternative text: the words Apple's artwork carries. */
+    appStoreBadge: 'Download on the App Store',
+    /** Apple's credit line, small at the page's foot wherever its badge shows: the words of petcampro.com's footer
+     * (the owner's, 2026-11-26). Apple's line, not a pick. */
+    appleCredit: 'Apple, iPhone, iPad, Mac and Apple Watch are trademarks of Apple Inc.',
 
     // ---- Approved ----------------------------------------------------------
 
