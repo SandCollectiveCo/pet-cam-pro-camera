@@ -27,7 +27,7 @@ The page keeps to the apps' rules for copy: a label says what it is, with nothin
 | The viewer said no | "The viewer didn't approve this camera." |
 | The code was used, or is past its ten minutes | "That code has been used or is too old. Start again from the viewer." |
 | A link that was never one | "That link isn't one Pet Cam Pro made." |
-| One link, when it asks, where the viewer's plan has no temporary camera, on an iPhone, iPad or Mac, over Apple's App Store badge (picked 2026-11-26) | "A browser can be a camera only on a Pet Cam Pro plan. Get the Pet Cam Pro app on this iPhone, then open the link again." |
+| One link, when it asks, where the viewer's plan has no temporary camera, on an iPhone, iPad or Mac, over Apple's App Store badge (picked 2026-11-26; "Get or update", his pick of 2026-12-09, with the app's line over Add a camera's code) | "A browser can be a camera only on a Pet Cam Pro plan. Get or update the Pet Cam Pro app on this iPhone, then open the link again." |
 | The same, on a device with no Pet Cam Pro app (picked 2026-11-26) | "A browser can be a camera only on a Pet Cam Pro plan." |
 | One link, when it asks, where there's a temporary camera already (picked 2026-11-26) | "There's a temporary camera already. End it on the viewer, then open the link again." |
 | One link's first screen, under "Asking the viewer…" and then the code, on an iPhone, iPad or Mac, over Apple's App Store badge (picked 2026-11-26) | "This iPhone works better as a camera in the Pet Cam Pro app." |

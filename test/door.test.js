@@ -192,6 +192,94 @@ test('on one link, a plan with no temporary camera, or one already there, is sai
     assert.equal((await assert.throws(() => other.join(() => {}))).why, 'temporary_camera_exists');
 });
 
+/** A member nonce the stand-in's member never gave. */
+const anotherAnswer = () => b64url(globalThis.crypto.getRandomValues(new Uint8Array(32)));
+
+test('takes the member’s first answer only: another one listed after its nonce is out ends the request, and no second code shows', async () => {
+    for (const oneLink of [false, true]) {
+        const h = await aHome({ oneLink });
+        const door = h.open();
+        await door.arrive();
+        const shown = [];
+        const joining = door.join((code) => shown.push(code));
+        const code = await asked(h, shown);
+        const request = h.worker.requestOn(h.invite.id);
+        const reveals = () => h.worker.calls.filter((call) => call.endsWith('/requests/me/reveal')).length;
+        const revealed = reveals();
+        // The Worker lists a different answer now that it holds the page's nonce.
+        request.memberNonce = anotherAnswer();
+        const error = await assert.throws(() => joining);
+        assert.equal(error.why, 'expired');
+        assert.equal(shown, [code], 'only the first answer’s code ever showed');
+        assert.equal(reveals(), revealed, 'its nonce went out for no other answer');
+        assert.equal([h.worker.devices.has(request.deviceId), await h.store.get(KEPT_KEY)], [false, undefined]);
+    }
+});
+
+test('keeps the first answer before its nonce leaves: a reveal that fails, then another answer, shows nothing', async () => {
+    const h = await aHome({ oneLink: true });
+    const door = h.open();
+    await door.arrive();
+    // The first reveal reaches the Worker, which says it couldn't answer.
+    let failed = false;
+    door.api.fetch = async (url, init) => {
+        const answer = await h.worker.fetch(url, init);
+        if (!failed && url.endsWith('/requests/me/reveal')) {
+            failed = true;
+            const request = h.worker.requestOn(h.invite.id);
+            request.memberNonce = anotherAnswer();
+            return new Response(JSON.stringify({ error: 'unavailable' }), { status: 503, headers: { 'content-type': 'application/json' } });
+        }
+        return answer;
+    };
+    const shown = [];
+    const joining = door.join((code) => shown.push(code));
+    await until(() => h.worker.requestOn(h.invite.id), 'the page to ask', 5_000, 5);
+    h.worker.answerOn(h.invite.id);
+    const error = await assert.throws(() => joining);
+    assert.ok(failed);
+    assert.equal(error.why, 'expired');
+    assert.equal(shown, [], 'no code for an answer listed after its nonce went out');
+});
+
+test('keeps the first answer across a reload: another one listed meanwhile ends the request', async () => {
+    const h = await aHome({ oneLink: true });
+    const first = h.open();
+    await first.arrive();
+    const shown = [];
+    first.join((code) => shown.push(code)).catch(() => {});
+    await asked(h, shown);
+    first.leaving = true;
+    h.worker.requestOn(h.invite.id).memberNonce = anotherAnswer();
+    const again = h.open(PAGE);
+    await again.arrive();
+    const shownAgain = [];
+    const error = await assert.throws(() => again.join((c) => shownAgain.push(c)));
+    assert.equal([error.why, shownAgain], ['expired', []]);
+});
+
+test('asks again with a new nonce when its request is gone after its nonce went out', async () => {
+    const h = await aHome({ oneLink: true });
+    const door = h.open();
+    await door.arrive();
+    const shown = [];
+    const joining = door.join((code) => shown.push(code));
+    const code = await asked(h, shown);
+    const before = h.worker.requestOn(h.invite.id);
+    // The Worker says it has no such request: the page asks again.
+    h.worker.invites.get(h.invite.id).requests.delete(before.deviceId);
+    const after = await until(() => h.worker.requestOn(h.invite.id), 'the page to ask again', 5_000, 5);
+    assert.ok(after.commitment !== before.commitment, 'a new commitment, so a new nonce');
+    assert.equal(after.publicKey, before.publicKey);
+    // Answered afresh, it shows the new request's code, which the member shows too, and gets in.
+    h.worker.answerOn(h.invite.id);
+    const second = await until(() => h.worker.codeOn(h.invite.id), "the member's code", 5_000, 5);
+    await until(() => shown.at(-1) === second, 'the page to show it', 5_000, 5);
+    assert.ok(second !== code || shown.length === 2);
+    await h.worker.approveOn(h.invite.id);
+    assert.equal((await joining).cameraId, after.deviceId);
+});
+
 test('carries on after a reload while it asks on one link, still as a temporary camera', async () => {
     const h = await aHome({ oneLink: true });
     const first = h.open();

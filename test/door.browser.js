@@ -138,7 +138,7 @@ test('gets into a home through the Worker, is the same camera after a reload, an
 
         // A viewer ends it: the page says so, lets go of its camera, and its device and everything it kept go.
         await viewer.command({ name: 'end' });
-        await until(() => again.text().startsWith('That’s the camera done.'), 'the page at its end', 10_000);
+        await until(() => again.text().startsWith("That's the camera done."), 'the page at its end', 10_000);
         viewer.close();
         assert.ok(again.text().includes('A viewer ended the camera.'), again.text());
         assert.equal(again.devices.open.length, 0, 'the camera and the microphone are let go of');
@@ -146,7 +146,7 @@ test('gets into a home through the Worker, is the same camera after a reload, an
         assert.equal(await browserStore().get(KEPT_KEY), undefined, 'and nothing kept in the browser');
         // Opened once more, it is nothing: a new camera takes a new code.
         const after = openPage(h, PAGE);
-        await until(() => after.text() === 'To use this as a camera, scan the code a Pet Cam Pro viewer shows.', 'a page with nothing kept', 5_000);
+        await until(() => after.text() === 'To use this as a camera, scan the code a Pet\u00a0Cam\u00a0Pro viewer shows.', 'a page with nothing kept', 5_000);
     } finally {
         for (const page of h.pages) page.close();
         await browserStore().clear();
@@ -160,8 +160,8 @@ test('ends at its end, and a camera the home ended while the page was shut says 
         const { cameraId } = await letIn(timed, p, { endsAt: Date.now() + 6_000 });
         await p.tap('Start the camera');
         await until(() => p.text().includes('Live'), 'the camera to be live', 15_000);
-        await until(() => p.text().startsWith('That’s the camera done.'), 'the camera to end at its time', 15_000);
-        assert.ok(p.text().includes('The camera’s time was up.'), p.text());
+        await until(() => p.text().startsWith("That's the camera done."), 'the camera to end at its time', 15_000);
+        assert.ok(p.text().includes("The camera's time was up."), p.text());
         await until(() => !timed.worker.devices.has(cameraId), 'its device deleted on the Worker', 5_000);
         assert.equal(await browserStore().get(KEPT_KEY), undefined);
     } finally {
@@ -175,7 +175,7 @@ test('ends at its end, and a camera the home ended while the page was shut says 
         p.close();
         shut.worker.endCamera(cameraId);
         const again = openPage(shut, PAGE);
-        await until(() => again.text().startsWith('That’s the camera done.'), 'the page opened again to say it is over', 8_000);
+        await until(() => again.text().startsWith("That's the camera done."), 'the page opened again to say it is over', 8_000);
         assert.ok(again.text().includes('A viewer ended the camera.'), again.text());
         assert.equal([again.devices.asks, await browserStore().get(KEPT_KEY)], [0, undefined], 'no camera asked for, nothing kept');
     } finally {
@@ -194,8 +194,8 @@ test('says its time was up when the Worker ends it at its time a moment before t
         await until(() => p.text().includes('Live'), 'the camera to be live', 15_000);
         await until(() => h.worker.sockets.has(cameraId), 'its socket', 10_000);
         h.worker.endCamera(cameraId);
-        await until(() => p.text().startsWith('That’s the camera done.'), 'the page at its end', 10_000);
-        assert.ok(p.text().includes('The camera’s time was up.'), p.text());
+        await until(() => p.text().startsWith("That's the camera done."), 'the page at its end', 10_000);
+        assert.ok(p.text().includes("The camera's time was up."), p.text());
         assert.equal([p.devices.open.length, await browserStore().get(KEPT_KEY)], [0, undefined]);
         // Ended by a viewer long before its end, it says so instead (the first test, by `end`; here by the Worker, as End now does).
         const early = await aHome();
@@ -204,7 +204,7 @@ test('says its time was up when the Worker ends it at its time a moment before t
         await q.tap('Start the camera');
         await until(() => q.text().includes('Live') && early.worker.sockets.has(other), 'the second camera live', 15_000);
         early.worker.endCamera(other);
-        await until(() => q.text().startsWith('That’s the camera done.'), 'the second page at its end', 10_000);
+        await until(() => q.text().startsWith("That's the camera done."), 'the second page at its end', 10_000);
         assert.ok(q.text().includes('A viewer ended the camera.'), q.text());
         for (const page of early.pages) page.close();
     } finally {

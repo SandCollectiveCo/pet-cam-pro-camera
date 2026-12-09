@@ -2,13 +2,20 @@
 // run on a schedule by the public repository's workflow (.github/workflows/
 // watch.yml there; repository/ here), and by anyone, any time:
 //
-//   node tools/watch.mjs [--record watch/served.json] [--keys release/keys.json] [--summary <file>] [--logs-every <hours>]
+//   node tools/watch.mjs [--record watch/served.json] [--keys release/keys.json] [--summary <file>] [--logs-every <hours> [--since <time>]]
 //
-// The workflow runs it every hour, and reads the certificate logs every
-// sixth (--logs-every 6, on the UTC hours 0, 6, 12 and 18): the resolvers
-// and GitHub's servers are what would see a swap made through Cloudflare,
-// so they're asked every hour, while a certificate takes hours to show in
-// the logs and their free API is shared. Run by hand, it reads everything.
+// The workflow is scheduled every hour, and reads the certificate logs once
+// in each six hours (--logs-every 6): the resolvers and GitHub's servers are
+// what would see a swap made through Cloudflare, so they're asked on every
+// run, while a certificate takes hours to show in the logs and their free
+// API is shared. Which run reads them goes by when the watch last passed
+// (--since, which the workflow asks GitHub for), never by the hour a run
+// happens to start in: the first run of each six-hour stretch of the day
+// (from 0, 6, 12 and 18 UTC) reads them, and so does any run that isn't
+// told when the last one passed. GitHub starts a schedule late or not at
+// all, hours apart on a quiet repository, and until 2026-12-08 the logs were
+// read only by a run that began in the hours 0, 6, 12 or 18, which one run
+// in thirteen days did. Run by hand, it reads everything.
 //
 // A page under a name of ours can be swapped by whoever can change the name:
 // point it at a server of their own, with a certificate of their own. This
@@ -24,7 +31,11 @@
 //   which Chrome and Safari require of any certificate they take (Cert
 //   Spotter's API, then crt.sh's). One for the name itself is GitHub's only
 //   if it's Let's Encrypt's and GitHub has been seen serving it (the record,
-//   below), or it's under a day old and GitHub is still switching to it.
+//   below), or it's under a day old and GitHub is still switching to it;
+//   one revoked or run out, if it was issued in the last eight days, is
+//   judged as one live, and with no day's grace, since a swap's needn't be
+//   kept. (The eight days run from its issue, not from its end; crt.sh is
+//   read without expired ones, and gives no word of revocation.)
 //   The zone's own wildcard certificates (Cloudflare's, for petcampro.com
 //   and every name one level under it) cover the name too: they're reported,
 //   and only one from another authority than Cloudflare's is an alarm, since
@@ -65,6 +76,8 @@ export const RESOLVERS = Object.freeze([
 export const WILDCARD = `*.${PAGE_NAME.split('.').slice(1).join('.')}`;
 /** How long a new certificate for the name may go unserved before it's an alarm: GitHub switches to one it renewed within that. */
 export const GRACE_MS = 24 * 3_600_000;
+/** How long after its issue a certificate for the name is judged though it's revoked or expired: one used for a swap can be revoked within its day of grace, or run out between two reads of the logs. */
+export const LOOKBACK_MS = 8 * 24 * 3_600_000;
 /** GitHub Pages' certificates for a customer's name: Let's Encrypt's. */
 const GITHUB_ISSUER = /Let's Encrypt/;
 /** The certificate authorities Cloudflare's own certificates for the zone come from (read in the logs on 2026-11-25). */
@@ -353,14 +366,17 @@ export function judge(found) {
     if ('failed' in found.logged) say('unknown', `The certificate logs couldn't be read: ${found.logged.detail}.`);
     else if ('skipped' in found.logged) say('note', `The certificate logs weren't read this time: ${found.logged.detail}.`);
     else {
-        const live = found.logged.certificates.filter((c) => !c.revoked && Date.parse(c.notAfter) > found.now);
-        exact = live.filter((c) => c.names.includes(PAGE_NAME));
+        const over = (c) => c.revoked || Date.parse(c.notAfter) <= found.now;
+        const live = found.logged.certificates.filter((c) => !over(c));
+        // For the name itself, one revoked or run out lately counts too: whoever swapped the page with it needn't keep it.
+        exact = found.logged.certificates.filter((c) => c.names.includes(PAGE_NAME) && (!over(c) || found.now - Date.parse(c.notBefore) < LOOKBACK_MS));
         const wildcards = live.filter((c) => !c.names.includes(PAGE_NAME) && c.names.includes(WILDCARD));
         let theirs = 0;
         for (const c of exact) {
             const when = `issued ${c.notBefore.slice(0, 16).replace('T', ' ')} UTC by ${c.issuer}`;
             if (!GITHUB_ISSUER.test(c.issuer)) say('alarm', `A certificate for the name that isn't Let's Encrypt's, so not GitHub's: ${when}${c.sha256 ? `, SHA-256 ${c.sha256}` : ''}.`);
             else if ((served && same(c, served)) || record.served.some((known) => same(c, known))) theirs += 1;
+            else if (over(c)) say('alarm', `A certificate for the name that GitHub hasn't been seen serving, ${c.revoked ? 'revoked' : 'run out'} since: ${when}${c.sha256 ? `, SHA-256 ${c.sha256}` : ''}.`);
             else if (found.now - Date.parse(c.notBefore) < GRACE_MS) say('note', `A new certificate for the name GitHub doesn't serve yet (${when}): it may still be switching to it. An alarm if it hasn't within a day.`);
             else if (!served && found.served.state !== 'none' && !absentEverywhere) say('unknown', `A certificate for the name that isn't in the record, and GitHub's servers couldn't be asked to compare it with theirs: ${when}${c.sha256 ? `, SHA-256 ${c.sha256}` : ''}.`);
             else say('alarm', `A certificate for the name that GitHub hasn't been seen serving: ${when}${c.sha256 ? `, SHA-256 ${c.sha256}` : ''}.`);
@@ -393,6 +409,32 @@ export function judge(found) {
     return { verdict, findings, record, recorded };
 }
 
+// ---- When the logs are read ---------------------------------------------------------
+
+/**
+ * Whether this run reads the certificate logs. Without `every` (or with 1),
+ * always. With it, once in each stretch of that many hours (for 6: from 0,
+ * 6, 12 and 18 UTC): a run reads them unless the watch last passed in the
+ * same stretch as now, since the first run of a stretch to pass has read
+ * them. So with a run every hour they're read on the hours 0, 6, 12 and
+ * 18, and with runs GitHub starts hours late, by whichever comes first in
+ * each stretch. Never by the hour a run starts in alone: a schedule that
+ * skips those hours would never read them. A time that's missing,
+ * unreadable or ahead of now is no word that anything passed.
+ * @param {{ every: number, now: number, since?: string | null }} when `since`: when the watch last passed, ISO 8601
+ */
+export function logsDue({ every, now, since = null }) {
+    if (!(every > 1)) return true;
+    const last = since ? Date.parse(since) : NaN;
+    return !Number.isFinite(last) || last > now || stretchOf(last, every) !== stretchOf(now, every);
+}
+
+/** Which stretch of `every` hours a moment is in, counted from 1970: for an `every` that divides a day, from midnight UTC. */
+const stretchOf = (ms, every) => Math.floor(ms / (every * 3_600_000));
+
+/** When the stretch after `now`'s begins, as "06:00 UTC". @param {number} now @param {number} every */
+export const nextStretch = (now, every) => `${new Date((stretchOf(now, every) + 1) * every * 3_600_000).toISOString().slice(11, 16)} UTC`;
+
 // ---- Run ----------------------------------------------------------------------------
 
 /** @param {string | null} file */
@@ -421,10 +463,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const addresses = [...new Set(here.flatMap((d) => d.hostAddresses ?? []))];
     const served = here.length > 0 ? await servedCertificate(addresses) : /** @type {const} */ ({ state: 'skipped' });
     const every = Number(option('logs-every') ?? 1);
-    const hour = new Date().getUTCHours();
-    const logged = every > 1 && hour % every !== 0
-        ? /** @type {const} */ ({ skipped: true, detail: `they're read every ${every} hours, next at ${String(Math.ceil((hour + 1) / every) * every % 24).padStart(2, '0')}:00 UTC` })
-        : await loggedCertificates();
+    const since = option('since');
+    const started = Date.now();
+    const logged = logsDue({ every, now: started, since })
+        ? await loggedCertificates()
+        : /** @type {const} */ ({ skipped: true, detail: `they're read once in each ${every} hours, and the watch last passed at ${since}: the first run from ${nextStretch(started, every)} reads them` });
     const page = served.state === 'serves' ? await servedRelease(known) : null;
     const result = judge({ now: Date.now(), dns, served, logged, record, page });
 

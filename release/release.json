@@ -1,10 +1,10 @@
 {
   "v": 1,
-  "list": "{\"v\":1,\"page\":\"https://camera.petcampro.com/\",\"release\":2,\"entry\":\"index.html\",\"files\":[{\"path\":\".well-known/apple-app-site-association\",\"sha256\":\"f3831ed2a54f1793ea5403b37aef92d4051a93876e9166b440d37c07940144b9\",\"bytes\":244},{\"path\":\"camera.cac12fee03115401.css\",\"sha256\":\"cac12fee0311540128eed50550a88613b90e92154fc5411ba382ac5932bab035\",\"bytes\":6992},{\"path\":\"camera.cc552184a539d360.js\",\"sha256\":\"cc552184a539d360d8cd17abe5b019fca1f4fdeda942bc76c0b01370d6d727d4\",\"bytes\":359521},{\"path\":\"index.html\",\"sha256\":\"5d5aa2772951ef79ebe2127f8f7a353db1fd04a95b00c4e78e734b2685c73143\",\"bytes\":1110}]}",
+  "list": "{\"v\":1,\"page\":\"https://camera.petcampro.com/\",\"release\":3,\"entry\":\"index.html\",\"files\":[{\"path\":\".well-known/apple-app-site-association\",\"sha256\":\"f3831ed2a54f1793ea5403b37aef92d4051a93876e9166b440d37c07940144b9\",\"bytes\":244},{\"path\":\"camera.37eb80e3990add3e.js\",\"sha256\":\"37eb80e3990add3e2330c87810105cdf87783053fe8a5706084ef90585e55f4e\",\"bytes\":360545},{\"path\":\"camera.cac12fee03115401.css\",\"sha256\":\"cac12fee0311540128eed50550a88613b90e92154fc5411ba382ac5932bab035\",\"bytes\":6992},{\"path\":\"index.html\",\"sha256\":\"7144619dbeb55462f29b4bbeee7a7c0331cd232accfc14a799d22e0d8c318045\",\"bytes\":1110}]}",
   "signatures": [
     {
       "key": "BNoUtW69R7GodWHc-EnKrYw0LtHlgqvV13eMVJao9jpsEMrVH7wB2aryjqkEu-LhTBhuJF6Ix-GTBL1QFtapvMk",
-      "sig": "RlhsOzbtdj2TMRQ-0HOZ2s11vm-J1_Pee2xoI3TYlAKBmMQtRWwDnw58dNZYDPyG5Gpm3Os9PubAa33lj-77PA"
+      "sig": "jizrOja8Bco2qeILja6E5Qn7wxZT6eUst-SK-RmiR4d1IQ2IakdwvZlPAJSB3WTbf4M3jRLSksR5h--1itVU2A"
     }
   ]
 }

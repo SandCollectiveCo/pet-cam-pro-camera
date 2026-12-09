@@ -6,6 +6,7 @@
 // network; tools/watch.mjs run by hand is what asks the real resolvers and
 // logs. run-node.mjs imports this after node-only.js.
 
+import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -17,12 +18,14 @@ import { NXDOMAIN, TYPE, addressText, dnsAnswer, dnsQuery, plainAddress } from '
 import { NotPublishable, checkPublishable } from '../tools/publish-check.mjs';
 import { checkRelease, makeCheckKey, readReleaseKeys, releaseDocument, signRelease as signList } from '../tools/release.mjs';
 import { SignError, signRelease } from '../tools/sign-release.mjs';
-import { HOST, WILDCARD, describeAnswers, judge } from '../tools/watch.mjs';
+import { HOST, WILDCARD, describeAnswers, judge, logsDue, nextStretch } from '../tools/watch.mjs';
 import { assert, note, suite, test } from './lib/harness.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 /** A badge that isn't the placeholder, so a test can sign while src/ui/badge.js's is. */
 const SIGNABLE = Object.freeze({ placeholder: false });
+/** git's word on a page folder with nothing uncommitted, for a test that signs. */
+const CLEAN = () => ({ commit: '0123456789abcdef0123456789abcdef01234567', changed: [] });
 /** The release keys file, where this copy of the page keeps it: release/ in the public repository, repository/release/ in the app repository's. */
 const keysFile = [path.join(root, 'release', 'keys.json'), path.join(root, 'repository', 'release', 'keys.json')].find((file) => existsSync(file));
 
@@ -59,6 +62,9 @@ test('reads the release keys file, and refuses anything that isn’t one', async
     const text = Buffer.from(key).toString('base64url');
     assert.equal(readReleaseKeys(JSON.stringify({ keys: [text], oldest: 3 })), { keys: [text], oldest: 3 });
     assert.equal(readReleaseKeys(JSON.stringify({ keys: [] })), { keys: [], oldest: 1 });
+    // The page's own list: releases 1 and 2 take a member's changed answer, so neither is published or passed again.
+    assert.equal(readReleaseKeys(readFileSync(keysFile, 'utf8')).oldest, 3);
+    assert.ok(RELEASE >= 3, 'this release is one the list takes');
     // The file this folder carries until the key is made: no key, and so nothing is published.
     assert.ok(keysFile, 'a release keys file, wherever this copy keeps it');
     assert.ok(Array.isArray(readReleaseKeys(readFileSync(/** @type {string} */ (keysFile), 'utf8')).keys));
@@ -139,13 +145,14 @@ test('signs a release with the release key, checks it as the apps do, and writes
         };
         // With the App Store badge the placeholder, nothing is signed or written, and the key isn't asked: the page can't ship.
         // (src/ui/badge.js's own while it's the placeholder; once Apple's file is in, a test's stand-in, `badge`, for one.)
-        const refused = await assert.throws(() => signRelease({ keys, out, dist: path.join(folder, 'dist'), ...(APP_STORE_BADGE.placeholder ? {} : { badge: { placeholder: true } }), sign }));
+        const refused = await assert.throws(() => signRelease({ keys, out, dist: path.join(folder, 'dist'), ...(APP_STORE_BADGE.placeholder ? {} : { badge: { placeholder: true } }), tree: CLEAN, sign }));
         assert.ok(refused instanceof SignError && /still the placeholder/.test(refused.message), refused.message);
         assert.equal([asked.length, existsSync(out)], [0, false]);
         // The rest, with a badge that isn't: src/ui/badge.js's once Apple's file is in, a test's stand-in while it's the placeholder.
-        const signed = await signRelease({ keys, out, dist: path.join(folder, 'dist'), ...(APP_STORE_BADGE.placeholder ? { badge: SIGNABLE } : {}), sign });
+        const signed = await signRelease({ keys, out, dist: path.join(folder, 'dist'), ...(APP_STORE_BADGE.placeholder ? { badge: SIGNABLE } : {}), tree: CLEAN, sign });
         assert.equal([signed.release, signed.page, signed.key, signed.signatures], [RELEASE, PAGE, publicHalf, 1]);
-        assert.equal(asked, [`sign release ${RELEASE} of the camera page`]);
+        assert.equal(asked, [`sign release ${RELEASE} of the camera page, list ${signed.listSha256.slice(0, 16)}, commit 0123456789ab`]);
+        assert.equal([signed.commit, signed.listSha256], [CLEAN().commit, createHash('sha256').update(JSON.parse(readFileSync(out, 'utf8')).list).digest('hex')]);
         const taken = await checkRelease(readFileSync(out), { keys: [publicHalf], page: PAGE, minimum: 1 });
         assert.equal(taken.release, RELEASE);
 
@@ -153,26 +160,31 @@ test('signs a release with the release key, checks it as the apps do, and writes
         const spare = await makeCheckKey();
         const spareHalf = Buffer.from(spare.publicKey).toString('base64url');
         writeFileSync(keys, JSON.stringify({ keys: [publicHalf, spareHalf], oldest: 1 }));
-        const both = await signRelease({ keys, out, dist: path.join(folder, 'dist'), badge: SIGNABLE, sign: (list) => signList(list, spare) });
+        const both = await signRelease({ keys, out, dist: path.join(folder, 'dist'), badge: SIGNABLE, tree: CLEAN, sign: (list) => signList(list, spare) });
         assert.equal(both.signatures, 2);
         assert.equal(JSON.parse(readFileSync(out, 'utf8')).signatures.map((entry) => entry.key), [publicHalf, spareHalf]);
 
         // A key the apps don't carry: nothing is written.
         writeFileSync(keys, JSON.stringify({ keys: [spareHalf], oldest: 1 }));
         const before = readFileSync(out, 'utf8');
-        const unlisted = await assert.throws(() => signRelease({ keys, out: path.join(folder, 'unlisted.json'), dist: path.join(folder, 'dist'), badge: SIGNABLE, sign }));
+        const unlisted = await assert.throws(() => signRelease({ keys, out: path.join(folder, 'unlisted.json'), dist: path.join(folder, 'dist'), badge: SIGNABLE, tree: CLEAN, sign }));
         assert.ok(unlisted instanceof SignError && /a key the apps don't carry/.test(unlisted.message), unlisted.message);
         assert.equal(existsSync(path.join(folder, 'unlisted.json')), false);
 
         // One list a release number: this number signed for other files, or a newer one already there, is refused before anything is signed.
         const list = JSON.parse(JSON.parse(before).list);
         writeFileSync(path.join(folder, 'other.json'), releaseDocument(JSON.stringify({ ...list, files: list.files.slice(1) })));
-        const reused = await assert.throws(() => signRelease({ keys, out: path.join(folder, 'other.json'), dist: path.join(folder, 'dist'), badge: SIGNABLE, sign: (l) => signList(l, spare) }));
+        const reused = await assert.throws(() => signRelease({ keys, out: path.join(folder, 'other.json'), dist: path.join(folder, 'dist'), badge: SIGNABLE, tree: CLEAN, sign: (l) => signList(l, spare) }));
         assert.ok(reused instanceof SignError && /already signed for other files/.test(reused.message), reused.message);
         writeFileSync(path.join(folder, 'newer.json'), releaseDocument(JSON.stringify({ ...list, release: RELEASE + 1 })));
-        const older = await assert.throws(() => signRelease({ keys, out: path.join(folder, 'newer.json'), dist: path.join(folder, 'dist'), badge: SIGNABLE, sign: (l) => signList(l, spare) }));
+        const older = await assert.throws(() => signRelease({ keys, out: path.join(folder, 'newer.json'), dist: path.join(folder, 'dist'), badge: SIGNABLE, tree: CLEAN, sign: (l) => signList(l, spare) }));
         assert.ok(older instanceof SignError && /newer than this build's/.test(older.message), older.message);
         assert.equal(asked.length, 2, 'refused before the key was asked');
+
+        // Anything in the page's folder not committed: nothing is built, signed or written, and the key isn't asked.
+        const dirty = await assert.throws(() => signRelease({ keys, out: path.join(folder, 'dirty.json'), dist: path.join(folder, 'dist'), badge: SIGNABLE, tree: () => ({ commit: CLEAN().commit, changed: ['src/words.js'] }), sign }));
+        assert.ok(dirty instanceof SignError && /aren't committed \(src\/words\.js\)/.test(dirty.message), dirty.message);
+        assert.equal([asked.length, existsSync(path.join(folder, 'dirty.json'))], [2, false]);
     });
 });
 
@@ -369,6 +381,23 @@ test('raises an alarm for anything about the name that isn’t GitHub’s', () =
     }
 });
 
+test('raises an alarm for a certificate for the name GitHub never served, revoked or run out lately', () => {
+    const swap = (over) => certificate({ sha256: '7'.repeat(64), spkiSha256: '8'.repeat(64), notBefore: new Date(NOW - 20 * 3_600_000).toISOString(), ...over });
+    // Revoked within its day of grace, read ten hours later.
+    const revoked = judged({ logged: { source: 'Cert Spotter', certificates: [certificate(), swap({ revoked: true })] } });
+    assert.equal(revoked.verdict, 'alarm');
+    assert.ok(alarms(revoked).some((text) => /revoked since/.test(text)), alarms(revoked).join(' | '));
+    // A six-day one that ran out before the logs were read again.
+    const ranOut = judged({ logged: { source: 'Cert Spotter', certificates: [certificate(), swap({ notBefore: new Date(NOW - 7 * DAY).toISOString(), notAfter: new Date(NOW - DAY).toISOString() })] } });
+    assert.ok(alarms(ranOut).some((text) => /run out since/.test(text)), alarms(ranOut).join(' | '));
+    // One GitHub served, revoked or run out since, is GitHub's; and one from long before is past judging.
+    const served = swap({ revoked: true });
+    const kept = judged({ logged: { source: 'Cert Spotter', certificates: [certificate(), served] }, record: { served: [{ ...served, firstSeen: new Date(NOW - 19 * 3_600_000).toISOString() }] } });
+    assert.equal([kept.verdict, alarms(kept)], ['ok', []]);
+    const long = judged({ logged: { source: 'Cert Spotter', certificates: [certificate(), swap({ revoked: true, notBefore: new Date(NOW - 40 * DAY).toISOString() })] } });
+    assert.equal([long.verdict, alarms(long)], ['ok', []]);
+});
+
 test('waits a day for a new certificate GitHub is switching to, and takes one it served before', () => {
     const renewed = certificate({ sha256: '3'.repeat(64), spkiSha256: '4'.repeat(64), notBefore: new Date(NOW - 2 * 3_600_000).toISOString() });
     const pending = judged({ logged: { source: 'Cert Spotter', certificates: [certificate(), renewed] } });
@@ -391,6 +420,40 @@ test('reads the logs every sixth hour, and an hour without them is no failure', 
     assert.equal(judged({ logged: skipped, dns: resolvers('absent'), served: { state: 'skipped' }, page: null }).verdict, 'not_there_yet');
     // The resolvers still catch a swap through Cloudflare's proxy in an hour without the logs.
     assert.equal(judged({ logged: skipped, dns: [...resolvers('github').slice(0, 3), { resolver: 'OpenDNS', outcome: 'elsewhere', detail: '104.21.0.1, not one of its addresses' }] }).verdict, 'alarm');
+});
+
+test('reads the logs once in each six hours by when the watch last passed, never by the hour a run starts in', () => {
+    const at = (text) => Date.parse(text);
+    // Four runs in a row as GitHub started the hourly schedule on 2026-12-07 and 08: hours apart, none in the
+    // hours 0, 6, 12 or 18, which is where the logs used to be read. Each reads them.
+    const late = ['2026-12-07T03:30:47Z', '2026-12-07T15:24:14Z', '2026-12-08T05:02:37Z', '2026-12-08T16:45:02Z'];
+    for (let i = 1; i < late.length; i++) assert.ok(logsDue({ every: 6, now: at(late[i]), since: late[i - 1] }), late[i]);
+    // Started every hour as scheduled, the first run of each stretch reads them and no other does.
+    const hourly = Array.from({ length: 24 }, (_, hour) => at('2026-12-01T00:17:00Z') + hour * 3_600_000);
+    const read = hourly.filter((now) => logsDue({ every: 6, now, since: new Date(now - 3_600_000).toISOString() }));
+    assert.equal(read.map((now) => new Date(now).getUTCHours()), [0, 6, 12, 18]);
+    // A run that failed leaves the last pass where it was, so the next run of the same stretch reads them again.
+    assert.ok(logsDue({ every: 6, now: at('2026-12-01T08:17:00Z'), since: '2026-12-01T05:17:00Z' }));
+    assert.ok(!logsDue({ every: 6, now: at('2026-12-01T08:17:00Z'), since: '2026-12-01T06:17:00Z' }));
+    // The same hours a day on are another stretch.
+    assert.ok(logsDue({ every: 6, now: at('2026-12-02T08:17:00Z'), since: '2026-12-01T08:17:00Z' }));
+    // Not told when it last passed, or told what is no time or is ahead of now: it reads them.
+    for (const since of [null, undefined, '', 'yesterday', '2026-12-01T09:00:00Z']) assert.ok(logsDue({ every: 6, now: at('2026-12-01T08:17:00Z'), since }), String(since));
+    // Run by hand, with no --logs-every: always.
+    assert.ok(logsDue({ every: 1, now: at('2026-12-01T08:17:00Z'), since: '2026-12-01T08:16:00Z' }));
+    assert.equal([nextStretch(at('2026-12-01T08:17:00Z'), 6), nextStretch(at('2026-12-01T19:30:00Z'), 6)], ['12:00 UTC', '00:00 UTC']);
+});
+
+test('says in its workflow when it last passed, wherever that holds the logs to every sixth hour', () => {
+    // In the public repository the workflow is at its root; in the app repository's copy, under repository/.
+    const file = [path.join(root, '.github', 'workflows', 'watch.yml'), path.join(root, 'repository', '.github', 'workflows', 'watch.yml')].find((candidate) => existsSync(candidate));
+    const text = readFileSync(/** @type {string} */ (file), 'utf8');
+    const holding = text.split('\n').filter((line) => !line.trimStart().startsWith('#') && line.includes('--logs-every'));
+    assert.ok(holding.length > 0, 'the scheduled run holds the logs to every sixth hour');
+    for (const line of holding) assert.ok(/--logs-every \d+ --since "\$LAST_PASSED"/.test(line), line.trim());
+    assert.ok(/LAST_PASSED: \$\{\{ steps\.last\.outputs\.passed \}\}/.test(text), 'the time comes from the step that asks GitHub');
+    assert.ok(/gh run list [^\n]*--workflow watch\.yml [^\n]*--status success/.test(text), 'and is the last run that passed');
+    assert.ok(/^ {2}actions: read$/m.test(text), 'which the workflow may read');
 });
 
 test('says it couldn’t look, rather than pass, when nobody answered', () => {

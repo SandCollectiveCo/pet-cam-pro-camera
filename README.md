@@ -23,7 +23,7 @@ If the Mac that holds the release key is lost or erased, so is the key. That's w
 
 ## The watch on the name
 
-`.github/workflows/watch.yml` runs `tools/watch.mjs` every hour, from outside the company that holds the name, and reads the certificate logs every sixth hour and on every run by hand:
+`.github/workflows/watch.yml` runs `tools/watch.mjs` on an hourly schedule, from outside the company that holds the name. GitHub starts a schedule when it has room, which on a quiet repository can be hours late, so the watch counts on no particular hour: every run asks the resolvers and GitHub's servers, and the first run to pass in each six hours of the day, like every run by hand, reads the certificate logs too:
 
 - **Where the name points**, asked of four public resolvers (Cloudflare, Google, Quad9 and OpenDNS) over HTTPS: a CNAME to GitHub's own name for these pages, and no address that isn't one of its.
 - **Which certificate GitHub's servers serve** for the name, asked of them directly.

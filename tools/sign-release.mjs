@@ -2,12 +2,15 @@
 //
 //   node tools/sign-release.mjs [--key <file>] [--keys <file>] [--out <file>]
 //
-// 1. Builds the page into dist/, from the source as it is (tools/build.mjs).
+// 1. Refuses a page folder with anything not committed: a release is signed
+//    from a commit, which the prompt and the output name.
+//    Then builds the page into dist/, from the source as it is (tools/build.mjs).
 // 2. Refuses a release number that's already signed for other files: each
 //    release has one list, so a change takes a higher RELEASE in
 //    src/config.js.
 // 3. Signs the list with the release key (tools/release-key.mjs), which asks
-//    for Touch ID or this Mac's password.
+//    for Touch ID or this Mac's password, naming the commit and the list's
+//    SHA-256, which the output prints too.
 // 4. Keeps any other key's signature over the same list (a second key
 //    signing the same release), and writes the release document.
 // 5. Checks the document as the apps check one (signed by a key they carry,
@@ -21,6 +24,8 @@
 // Nothing here talks to a network, and the key never leaves the Secure
 // Enclave: only the list's text goes in, and only the signature comes out.
 
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -36,6 +41,16 @@ const RELEASE_FOLDER = existsSync(path.join(root, 'repository', 'release')) ? pa
 export const DEFAULT_KEYS = path.join(RELEASE_FOLDER, 'keys.json');
 export const DEFAULT_OUT = path.join(RELEASE_FOLDER, 'release.json');
 
+/**
+ * The commit the page's folder is at, and every path in it that differs from
+ * that commit, untracked files too (ignored ones, dist/ among them, aside).
+ * @param {string} [folder] @returns {{ commit: string, changed: string[] }}
+ */
+export function committedTree(folder = root) {
+    const git = (...args) => execFileSync('git', args, { cwd: folder, encoding: 'utf8' });
+    return { commit: git('rev-parse', 'HEAD').trim(), changed: git('status', '--porcelain', '--untracked-files=all', '--', '.').split('\n').filter(Boolean).map((line) => line.slice(3)) };
+}
+
 /** Why a release wasn't signed, or wasn't written. */
 export class SignError extends Error {
     /** @param {string} message */
@@ -47,12 +62,15 @@ export class SignError extends Error {
 
 /**
  * Builds, signs, checks and writes a release document.
- * @param {{ key?: string | null, keys?: string, out?: string, dist?: string, sign?: (list: string, how: { key?: string | null, reason?: string }) => Promise<{ key: string, sig: string }>, badge?: { placeholder: boolean } }} [how] `sign` stands in for the release key in a test, and `badge` for src/ui/badge.js's, so a test can sign while the badge is the placeholder; the command line passes neither
- * @returns {Promise<{ release: number, page: string, files: number, key: string, out: string, signatures: number }>}
+ * @param {{ key?: string | null, keys?: string, out?: string, dist?: string, sign?: (list: string, how: { key?: string | null, reason?: string }) => Promise<{ key: string, sig: string }>, badge?: { placeholder: boolean }, tree?: () => { commit: string, changed: string[] } }} [how] `sign` stands in for the release key in a test, `badge` for src/ui/badge.js's, so a test can sign while the badge is the placeholder, and `tree` for git's word on the page's folder; the command line passes none
+ * @returns {Promise<{ release: number, page: string, files: number, key: string, out: string, signatures: number, commit: string, listSha256: string }>}
  */
 export async function signRelease(how = {}) {
     // A page with the placeholder badge can't ship (tools/verify-build.mjs), so no release number is spent on one.
     if ((how.badge ?? APP_STORE_BADGE).placeholder) throw new SignError("The App Store badge is still the placeholder (src/ui/badge.js): put Apple's file in first with node tools/badge.mjs <download-on-the-app-store.svg>. Nothing was signed.");
+    // A release is signed from a commit: nothing in the page's folder may differ from it, so what's signed is what's committed.
+    const tree = (how.tree ?? committedTree)();
+    if (tree.changed.length > 0) throw new SignError(`The page's folder has changes that aren't committed (${tree.changed.slice(0, 5).join(', ')}${tree.changed.length > 5 ? ', …' : ''}): a release is signed from a commit. Commit them first. Nothing was signed.`);
     const keysFile = how.keys ?? DEFAULT_KEYS;
     const out = how.out ?? DEFAULT_OUT;
     const known = readReleaseKeys(readFileSync(keysFile, 'utf8'));
@@ -72,7 +90,8 @@ export async function signRelease(how = {}) {
         }
     }
 
-    const signature = await (how.sign ?? signList)(list, { key: how.key ?? null, reason: `sign release ${built.release} of the camera page` });
+    const listSha256 = createHash('sha256').update(list).digest('hex');
+    const signature = await (how.sign ?? signList)(list, { key: how.key ?? null, reason: `sign release ${built.release} of the camera page, list ${listSha256.slice(0, 16)}, commit ${tree.commit.slice(0, 12)}` });
     const signatures = [...kept.filter((entry) => entry?.key !== signature.key), signature];
     const document = releaseDocument(list, signatures);
 
@@ -90,7 +109,7 @@ export async function signRelease(how = {}) {
     const files = Object.fromEntries(filesIn(built.out));
     await checkServed(release, { address: files[release.entry] ?? null, files });
     writeFileSync(out, document);
-    return { release: release.release, page: release.page, files: release.files.length, key: signature.key, out, signatures: signatures.length };
+    return { release: release.release, page: release.page, files: release.files.length, key: signature.key, out, signatures: signatures.length, commit: tree.commit, listSha256 };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -102,6 +121,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     try {
         const signed = await signRelease({ key: option('key') ?? null, keys: option('keys') ? path.resolve(option('keys')) : undefined, out: option('out') ? path.resolve(option('out')) : undefined });
         console.log(`Signed release ${signed.release} of the camera page, for ${signed.page}: ${signed.files} files, by ${signed.key}.`);
+        console.log(`From commit ${signed.commit}. The signed list's SHA-256: ${signed.listSha256}.`);
         console.log(`Checked as the apps check one, and the build against it. Written to ${path.relative(process.cwd(), signed.out)}${signed.signatures > 1 ? `, with ${signed.signatures} signatures` : ''}.`);
         console.log('Next: commit it, and put the page into its public repository (node tools/export-repository.mjs <checkout>), where the workflow publishes it.');
     } catch (error) {

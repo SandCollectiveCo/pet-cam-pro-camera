@@ -80,8 +80,8 @@ test('signs the page’s own release, checked as the apps check one', async () =
     const keys = path.join(folder, 'keys.json');
     writeFileSync(keys, JSON.stringify({ keys: [made.public_key], oldest: 1 }));
     const out = path.join(folder, 'release.json');
-    // With a badge that isn't the placeholder: what's tried here is the key, not the page's readiness to ship.
-    const signed = await signRelease({ key, keys, out, dist: path.join(folder, 'dist'), badge: { placeholder: false } });
+    // With a badge that isn't the placeholder, and a page folder taken as committed: what's tried here is the key, not the page's readiness to ship.
+    const signed = await signRelease({ key, keys, out, dist: path.join(folder, 'dist'), badge: { placeholder: false }, tree: () => ({ commit: 'test', changed: [] }) });
     assert.equal([signed.release, signed.key], [RELEASE, made.public_key]);
     const release = await checkRelease(readFileSync(out), { keys: [made.public_key], page: signed.page, minimum: 1 });
     assert.equal(release.files.length, signed.files);

@@ -92,7 +92,7 @@ test('goes from a code to a camera to its end, saying each thing in its place', 
         // ---- A camera ----
         await until(() => p.text().includes('Live'), 'the camera to be live', 10_000);
         const lit = p.text();
-        for (const part of ['Live', 'Maya Lopez’s camera', 'until tomorrow', 'Camera Back Camera', 'Microphone Speakerphone', 'Stop']) assert.ok(lit.includes(part), `"${part}" on the camera's screen: ${lit}`);
+        for (const part of ['Live', "Maya Lopez's camera", 'until tomorrow', 'Camera Back Camera', 'Microphone Speakerphone', 'Stop']) assert.ok(lit.includes(part), `"${part}" on the camera's screen: ${lit}`);
         assert.ok(!lit.includes('watching'), 'nobody is watching yet');
         assert.ok(document.body.classList.contains('lit'));
         assert.equal(p.devices.open.map((track) => track.label).sort(), ['Back Camera', 'Speakerphone']);
@@ -147,8 +147,8 @@ test('goes from a code to a camera to its end, saying each thing in its place', 
         assert.ok(!p.text().includes('Stop the camera?') && p.text().includes('Live'));
         await p.tap('Stop');
         await p.tap('Stop Camera');
-        await until(() => p.text().startsWith('That’s the camera done.'), 'the page at its end');
-        assert.equal(p.text(), 'That’s the camera done. Close the page and it’s just a phone again. If you let this page use the camera every time, you can take that back in the browser’s settings for this site.');
+        await until(() => p.text().startsWith("That's the camera done."), 'the page at its end');
+        assert.equal(p.text(), "That's the camera done. Close the page and it's just a phone again. If you let this page use the camera every time, you can take that back in the browser's settings for this site.");
         assert.equal(p.devices.open.length, 0, 'the camera and the microphone are let go of');
         assert.equal(p.door.left, true, 'its device and everything the browser kept are deleted');
         await until(() => viewer.heard.find((signal) => signal.kind === 'bye'), 'the viewer to be told');
@@ -172,8 +172,8 @@ test('goes black with a faint clock when left alone, and lights at a tap', async
         screen.draw();
         const dark = p.root.querySelector('button.dark');
         assert.ok(dark && !document.body.classList.contains('lit'));
-        assert.ok(/^\d{1,2}:\d{2}Live · Maya Lopez’s camerauntil tomorrow, /.test(dark.textContent), dark.textContent);
-        assert.ok(dark.getAttribute('aria-label').startsWith('Live. Maya Lopez’s camera, until tomorrow'));
+        assert.ok(/^\d{1,2}:\d{2}Live · Maya Lopez's camerauntil tomorrow, /.test(dark.textContent), dark.textContent);
+        assert.ok(dark.getAttribute('aria-label').startsWith("Live. Maya Lopez's camera, until tomorrow"));
         assert.equal(p.root.querySelectorAll('button').length, 1, 'nothing to tap by accident but the page itself');
         // The clock moves, so no part of a screen shows it for long.
         const place = () => [p.root.querySelector('.rest').style.left, p.root.querySelector('.rest').style.top];
@@ -198,7 +198,7 @@ test('names the microphone it has, and says when it is not the device’s own', 
         // Only a headset to listen through: its screen says so, in the line picked for it.
         assert.ok(p.text().includes('Microphone AirPods'), p.text());
         assert.ok(p.text().includes('Sound is coming from AirPods, not this Mac.'), p.text());
-        assert.ok(!p.text().includes('Use this Mac’s microphone'), 'no button for a microphone that is not there');
+        assert.ok(!p.text().includes("Use this Mac's microphone"), 'no button for a microphone that is not there');
         // The Mac's own appears: one tap takes it, and the line goes.
         p.devices.list.push(A_DRAWN_MAC[1]);
         p.devices.dispatchEvent(new Event('devicechange'));
@@ -208,7 +208,7 @@ test('names the microphone it has, and says when it is not the device’s own', 
         await p.tap('MacBook Pro Microphone');
         await p.tap('AirPods');
         await until(() => p.text().includes('Sound is coming from AirPods, not this Mac.'), 'the line for a headset someone picked');
-        await p.tap('Use this Mac’s microphone');
+        await p.tap("Use this Mac's microphone");
         await until(() => !p.text().includes('Sound is coming from'), 'the line to go');
         assert.ok(p.text().includes('Microphone MacBook Pro Microphone'));
     } finally {
@@ -221,8 +221,8 @@ test('ends by itself when its time is up, when the home ends it, and when it is 
     const timed = await opened({ door: { arrive: 'kept', lastsMs: 2_500 } });
     try {
         await until(() => timed.text().includes('Live'), 'the camera', 10_000);
-        await until(() => timed.text().startsWith('That’s the camera done.'), 'its time to be up', 10_000);
-        assert.ok(timed.text().includes('The camera’s time was up.'));
+        await until(() => timed.text().startsWith("That's the camera done."), 'its time to be up', 10_000);
+        assert.ok(timed.text().includes("The camera's time was up."));
         assert.equal([timed.devices.open.length, timed.door.left], [0, true]);
     } finally {
         timed.close();
@@ -233,7 +233,7 @@ test('ends by itself when its time is up, when the home ends it, and when it is 
         await until(() => ended.text().includes('Live'), 'the camera', 10_000);
         const viewer = await ended.viewer();
         await viewer.command({ name: 'end' });
-        await until(() => ended.text().startsWith('That’s the camera done.'), 'the home to end it');
+        await until(() => ended.text().startsWith("That's the camera done."), 'the home to end it');
         assert.ok(ended.text().includes('A viewer ended the camera.'));
         assert.equal([ended.devices.open.length, ended.door.left], [0, true]);
     } finally {
@@ -244,7 +244,7 @@ test('ends by itself when its time is up, when the home ends it, and when it is 
     try {
         await until(() => gone.text().includes('Live'), 'the camera', 10_000);
         gone.door.link.onState('gone');
-        await until(() => gone.text().startsWith('That’s the camera done.'), 'it to be over');
+        await until(() => gone.text().startsWith("That's the camera done."), 'it to be over');
         assert.equal([gone.devices.open.length, gone.door.left], [0, true]);
     } finally {
         gone.close();
@@ -263,8 +263,8 @@ test('ends by itself when its time is up, when the home ends it, and when it is 
 
 test('says what it is where it cannot be a camera, and asks for nothing', async () => {
     const cases = [
-        [{ door: { arrive: 'nothing' } }, 'To use this as a camera, scan the code a Pet Cam Pro viewer shows.'],
-        [{ door: { arrive: 'over' } }, 'That’s the camera done. Close the page and it’s just a phone again. The camera’s time was up. If you let this page use the camera every time, you can take that back in the browser’s settings for this site.'],
+        [{ door: { arrive: 'nothing' } }, 'To use this as a camera, scan the code a Pet\u00a0Cam\u00a0Pro viewer shows.'],
+        [{ door: { arrive: 'over' } }, "That's the camera done. Close the page and it's just a phone again. The camera's time was up. If you let this page use the camera every time, you can take that back in the browser's settings for this site."],
         [{ mediaDevices: null }, "This browser can't be a camera. Use Chrome or Safari, up to date."],
         // Chrome before 120 can't be on AES-GCM: left out (decision 6).
         [{ agent: ANDROID.replace('Chrome/158', 'Chrome/119') }, "This browser can't be a camera. Use Chrome or Safari, up to date."],
@@ -292,7 +292,7 @@ test('says what it is where it cannot be a camera, and asks for nothing', async 
     const iphone = await opened({ agent: IPHONE });
     try {
         await until(() => iphone.text().includes('is borrowing'), 'the approved page', 5_000);
-        assert.ok(iphone.text().endsWith('Start the camera Keeping this iPhone as a camera? Use the Pet Cam Pro app instead.'), iphone.text());
+        assert.ok(iphone.text().endsWith('Start the camera Keeping this iPhone as a camera? Use the Pet\u00a0Cam\u00a0Pro app instead.'), iphone.text());
     } finally {
         iphone.close();
     }
@@ -318,13 +318,13 @@ test("shows Apple's badge and its credit line on one link where the app is out, 
     const iphone = await opened({ agent: IPHONE, door: { approves: 'when told' } });
     try {
         await until(() => iphone.text().startsWith('Asking the viewer…'), 'the page to say it is asking', 2_000, 5);
-        assert.equal(iphone.text(), `Asking the viewer… This iPhone works better as a camera in the Pet Cam Pro app. ${CREDIT}`);
+        assert.equal(iphone.text(), `Asking the viewer… This iPhone works better as a camera in the Pet\u00a0Cam\u00a0Pro app. ${CREDIT}`);
         assert.equal(badgeOn(iphone), SHOWN);
         // Apple's artwork draws, from the page's own data: address.
         const image = /** @type {HTMLImageElement} */ (iphone.root.querySelector('a.badge img'));
         await until(() => image.complete && image.naturalWidth > 0, 'the badge to draw', 2_000);
         await until(() => iphone.text().startsWith('862 673'), 'the code');
-        assert.equal(iphone.text(), `862 673 Tap Approve on the viewer if it shows this code. This iPhone works better as a camera in the Pet Cam Pro app. ${CREDIT}`);
+        assert.equal(iphone.text(), `862 673 Tap Approve on the viewer if it shows this code. This iPhone works better as a camera in the Pet\u00a0Cam\u00a0Pro app. ${CREDIT}`);
         assert.equal(badgeOn(iphone), SHOWN);
         // Approved, it's a camera to be: no badge, no credit line.
         iphone.door.approve();
@@ -339,14 +339,14 @@ test("shows Apple's badge and its credit line on one link where the app is out, 
         await until(() => mac.text().startsWith('862 673'), 'the code');
         mac.door.refuse('plan_required');
         await until(() => mac.text().startsWith('A browser can be a camera'), 'the page to say a browser takes a plan');
-        assert.equal(mac.text(), `A browser can be a camera only on a Pet Cam Pro plan. Get the Pet Cam Pro app on this Mac, then open the link again. ${CREDIT}`);
+        assert.equal(mac.text(), `A browser can be a camera only on a Pet\u00a0Cam\u00a0Pro plan. Get or update the Pet\u00a0Cam\u00a0Pro app on this Mac, then open the link again. ${CREDIT}`);
         assert.equal(badgeOn(mac), SHOWN);
     } finally {
         mac.close();
     }
     // Where the app isn't out, on a camera invite's link, and turned away for anything but the plan: the words alone.
     const cases = [
-        [{ door: { approves: 'when told' } }, 'plan_required', 'A browser can be a camera only on a Pet Cam Pro plan.'],
+        [{ door: { approves: 'when told' } }, 'plan_required', 'A browser can be a camera only on a Pet\u00a0Cam\u00a0Pro plan.'],
         [{ agent: IPHONE, door: { approves: 'when told', oneLink: false } }, 'denied', "The viewer didn't approve this camera."],
         [{ agent: IPHONE, door: { approves: 'when told' } }, 'temporary_camera_exists', "There's a temporary camera already. End it on the viewer, then open the link again."],
     ];
@@ -389,7 +389,7 @@ test("says nobody can watch while this device's clock is wrong, and has words wh
     try {
         await until(() => off.text().includes('clock is wrong'), 'the page to say its clock is wrong', 10_000);
         const text = off.text();
-        assert.ok(text.includes('This phone’s clock is wrong, so nobody can watch. Set the date and time.'), text);
+        assert.ok(text.includes("This phone's clock is wrong, so nobody can watch. Set the date and time."), text);
         assert.ok(text.includes('Temporary camera') && !text.includes('Live'), text);
         // It says so, and never sets its clock by the Worker's: its end is still its pass's.
         assert.equal(off.app.camera().pass.endsAt, off.door.pass.endsAt);
@@ -405,7 +405,7 @@ test("says nobody can watch while this device's clock is wrong, and has words wh
     }
 });
 
-const NO_PLAN = 'Nobody can watch: the Pet Cam Pro plan this camera runs on has ended.';
+const NO_PLAN = 'Nobody can watch: the Pet\u00a0Cam\u00a0Pro plan this camera runs on has ended.';
 
 test("says nobody can watch while its home has no plan, ends nothing, and is live again when one is back", async () => {
     // The Worker here doesn't say its time: the page then says nothing of its clock.
@@ -478,7 +478,7 @@ test('does nothing for any command but the three a member sends it', async () =>
         await viewer.command({ name: 'keep', value: before.end + 3_600_000 });
         await until(() => camera.pass.endsAt === before.end + 3_600_000, 'its end to move for a keep');
         await viewer.command({ name: 'end' });
-        await until(() => p.text().startsWith('That’s the camera done.'), 'its end');
+        await until(() => p.text().startsWith("That's the camera done."), 'its end');
     } finally {
         p.close();
     }

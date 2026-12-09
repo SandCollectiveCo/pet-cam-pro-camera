@@ -66,7 +66,7 @@ test('a name inside a phrase keeps its own direction and lends the phrase none',
     // So does a name carrying a mark that turns text round, which then stops at the name's end.
     assert.equal(inPhrase('‮enohp'), '⁨‮enohp⁩');
     assert.equal(WORDS.watching(['نور الهدى', '王秀英']), '⁨نور الهدى⁩ and 王秀英 watching');
-    assert.equal(WORDS.whose('نور'), '⁨نور⁩’s camera');
+    assert.equal(WORDS.whose('نور'), "⁨نور⁩'s camera");
 });
 
 test('the page has words for a camera whose pass named nobody', () => {
@@ -75,5 +75,35 @@ test('the page has words for a camera whose pass named nobody', () => {
     assert.ok(/^Maya Lopez is borrowing this phone as a camera until tomorrow, /.test(named), named);
     const unnamed = WORDS.borrowing(null, 'phone', now + 86_400_000, now);
     assert.ok(/^This phone is being borrowed as a camera until tomorrow, /.test(unnamed), unnamed);
-    assert.equal([WORDS.whose('Maya Lopez'), WORDS.whose(null)], ['Maya Lopez’s camera', 'Temporary camera']);
+    assert.equal([WORDS.whose('Maya Lopez'), WORDS.whose(null)], ["Maya Lopez's camera", 'Temporary camera']);
+});
+
+test('every word the page shows keeps Pet Cam Pro on one line and uses a straight apostrophe, as the apps do', () => {
+    const now = Date.UTC(2026, 11, 8, 12);
+    const devices = [{ this: 'this iPhone', appIsOut: true }, { this: 'this phone', appIsOut: false }];
+    /** Every string a word can be, each function called with what the page hands it. */
+    const said = [];
+    const walk = (value) => {
+        if (typeof value === 'string') said.push(value);
+        else if (typeof value === 'function') {
+            for (const args of [[devices[0]], [devices[1]], ['this iPhone'], ['phone'], ['Maya Lopez'], [null], [now + 86_400_000, now], ['Maya Lopez', 'phone', now + 86_400_000, now], [null, 'phone', now + 86_400_000, now], [['Kitchen iPad', 'Maya Lopez']], ['AirPods', 'this Mac']]) {
+                try { walk(value(...args)); } catch { /* not this word's arguments */ }
+            }
+        } else if (value !== null && typeof value === 'object') for (const inner of Object.values(value)) walk(inner);
+    };
+    for (const [key, value] of Object.entries(WORDS)) if (key !== 'title') walk(value);
+    assert.ok(said.length > 40, `${said.length} strings`);
+    for (const text of said) {
+        assert.ok(!text.includes('’'), `a curly apostrophe: ${text}`);
+        assert.ok(!/Pet[ \t]+Cam|Cam[ \t]+Pro/.test(text), `Pet Cam Pro can break across lines: ${text}`);
+    }
+    assert.ok(said.some((text) => text.includes('Pet Cam Pro')));
+    // The tab's name is the browser's to lay out, and stays as it is.
+    assert.equal(WORDS.title, 'Pet Cam Pro camera');
+});
+
+test('one link where the plan has no temporary camera says to get or update the app, where the app is out for the device', () => {
+    assert.equal(WORDS.turned.plan_required({ this: 'this iPad', appIsOut: true }),
+        'A browser can be a camera only on a Pet\u00a0Cam\u00a0Pro plan. Get or update the Pet\u00a0Cam\u00a0Pro app on this iPad, then open the link again.');
+    assert.equal(WORDS.turned.plan_required({ this: 'this phone', appIsOut: false }), 'A browser can be a camera only on a Pet\u00a0Cam\u00a0Pro plan.');
 });

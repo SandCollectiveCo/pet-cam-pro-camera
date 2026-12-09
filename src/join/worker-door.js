@@ -222,13 +222,20 @@ export class WorkerDoor {
     }
 
     /** Asks, shows the code once a member has answered, and takes the pass once approved.
+     *
+     * The member's answer is taken once (docs/SECURITY.md, Membership, as
+     * the apps do): the first one served is kept before this page's nonce
+     * leaves it, and the nonce is revealed for that answer alone. Whoever
+     * has seen the nonce could pick another answer to put any six digits on
+     * this screen, so a different one later ends the request, and asking
+     * again, for whatever reason, asks with a new nonce.
      * @param {(code: string) => void} onCode @param {number} giveUpAt */
     async asked(onCode, giveUpAt) {
         const held = /** @type {import('./kept.js').Held} */ (this.held);
         const asking = /** @type {import('./kept.js').Asking} */ (held.asking);
         const publicKey = b64url(held.deviceKey.publicKey);
-        /** The member nonce its own was revealed for, on this visit. */
-        let revealedFor = null;
+        /** Whether its nonce went out for the kept answer, on this visit. */
+        let revealed = false;
         let shown = null;
         let wait = this.timing.askEveryMs;
         let askedAgain = 0;
@@ -239,7 +246,7 @@ export class WorkerDoor {
                     await this.api.ask(asking.inviteId, await asking.invite.request(asking.inviteId, publicKey, asking.commitment));
                     asking.asked = true;
                     asking.memberNonce = null;
-                    revealedFor = null;
+                    revealed = false;
                     await this.save();
                 }
                 const request = await this.api.request(asking.inviteId);
@@ -248,15 +255,18 @@ export class WorkerDoor {
                 if (request.status === 'denied') throw new Turned('denied');
                 if (request.status === 'expired') throw new Turned('expired');
                 if (request.memberNonce !== null) {
-                    if (revealedFor !== request.memberNonce) {
-                        await this.api.reveal(asking.inviteId, b64url(asking.nonce));
-                        revealedFor = request.memberNonce;
-                        if (asking.memberNonce !== request.memberNonce) {
-                            asking.memberNonce = request.memberNonce;
-                            await this.save();
-                        }
+                    // Another answer than the one kept: the request is over.
+                    if (asking.memberNonce !== null && asking.memberNonce !== request.memberNonce) throw new Turned('expired');
+                    if (asking.memberNonce === null) {
+                        // Kept before the nonce leaves, so nothing after (a reveal that fails, a reload) lets it take another.
+                        asking.memberNonce = request.memberNonce;
+                        await this.save();
                     }
-                    const code = await asking.invite.code(asking.inviteId, publicKey, asking.nonce, request.memberNonce);
+                    if (!revealed) {
+                        await this.api.reveal(asking.inviteId, b64url(asking.nonce));
+                        revealed = true;
+                    }
+                    const code = await asking.invite.code(asking.inviteId, publicKey, asking.nonce, asking.memberNonce);
                     if (code !== shown) {
                         shown = code;
                         onCode(code);
@@ -267,9 +277,9 @@ export class WorkerDoor {
                 if (error instanceof NoSession) throw new Turned('expired');
                 if (error instanceof Unreachable) wait = Math.min(wait * 2, this.timing.askAtMostEveryMs);
                 else if (error instanceof WorkerSaid && error.code === 'request_not_found' && askedAgain < 2) {
-                    // Its request isn't there: asked again, with the same nonce and key.
+                    // Its request isn't there: asked again with the same key and a new nonce, since the old one may be out.
                     askedAgain += 1;
-                    asking.asked = false;
+                    Object.assign(asking, await this.askingWith({ inviteId: asking.inviteId, invite: asking.invite }));
                     await this.save();
                     continue;
                 } else if (error instanceof WorkerSaid && error.code === 'not_answered') {

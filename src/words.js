@@ -23,7 +23,7 @@ export const WORDS = Object.freeze({
     // ---- Before it's a camera ---------------------------------------------
 
     /** The page opened with no code scanned and nothing kept. */
-    nothing: 'To use this as a camera, scan the code a Pet Cam Pro viewer shows.',
+    nothing: 'To use this as a camera, scan the code a Pet Cam Pro viewer shows.',
     /** A browser that can't meet a camera's terms, or isn't one the first version takes. */
     unsupported: "This browser can't be a camera. Use Chrome or Safari, up to date.",
     /** Asking, before the code exists. */
@@ -34,19 +34,20 @@ export const WORDS = Object.freeze({
     turned: Object.freeze({
         denied: "The viewer didn't approve this camera.",
         expired: 'That code has been used or is too old. Start again from the viewer.',
-        invalid: "That link isn't one Pet Cam Pro made.",
-        /** The home's plan has no temporary camera. Where the app is out for the device, the link works in it on any plan.
+        invalid: "That link isn't one Pet Cam Pro made.",
+        /** The home's plan has no temporary camera. Where the app is out for the device, the link works in it on any plan:
+         * "Get or update", Michael's pick of 2026-12-09, as the app's line over Add a camera's code says it.
          * @param {import('./device.js').DeviceKind} device */
         plan_required: (device) => (device.appIsOut
-            ? `A browser can be a camera only on a Pet Cam Pro plan. Get the Pet Cam Pro app on ${device.this}, then open the link again.`
-            : 'A browser can be a camera only on a Pet Cam Pro plan.'),
+            ? `A browser can be a camera only on a Pet Cam Pro plan. Get or update the Pet Cam Pro app on ${device.this}, then open the link again.`
+            : 'A browser can be a camera only on a Pet Cam Pro plan.'),
         /** The home has a temporary camera already, and has one at a time. */
         temporary_camera_exists: "There's a temporary camera already. End it on the viewer, then open the link again.",
     }),
     /** On one link's first screen, where the app is out for the device, over Apple's badge (the owner's ask of 2026-11-26:
      * "an app store badge saying it works better in the app"). Picked 2026-11-26.
      * @param {string} device "this iPhone" */
-    betterInTheApp: (device) => `${device.charAt(0).toUpperCase()}${device.slice(1)} works better as a camera in the Pet Cam Pro app.`,
+    betterInTheApp: (device) => `${device.charAt(0).toUpperCase()}${device.slice(1)} works better as a camera in the Pet Cam Pro app.`,
     /** The badge's alternative text: the words Apple's artwork carries. */
     appStoreBadge: 'Download on the App Store',
     /** Apple's credit line, small at the page's foot wherever its badge shows: the words of petcampro.com's footer
@@ -62,7 +63,7 @@ export const WORDS = Object.freeze({
     /** The apps' own button. */
     start: 'Start the camera',
     /** On an iPhone or iPad only (decision 8). @param {string} device "iPhone" */
-    appIsBetter: (device) => `Keeping this ${device} as a camera? Use the Pet Cam Pro app instead.`,
+    appIsBetter: (device) => `Keeping this ${device} as a camera? Use the Pet Cam Pro app instead.`,
     /** The button, while the browser is asking the person. */
     starting: 'Starting the camera…',
     /** The person said no, or the browser did. */
@@ -76,7 +77,7 @@ export const WORDS = Object.freeze({
 
     /** Whose camera it is: "Maya Lopez’s camera", and where its pass named nobody, what a viewer calls one: "Temporary camera".
      * @param {string | null} startedBy */
-    whose: (startedBy) => (startedBy === null ? 'Temporary camera' : `${inPhrase(startedBy)}’s camera`),
+    whose: (startedBy) => (startedBy === null ? 'Temporary camera' : `${inPhrase(startedBy)}'s camera`),
     /** The apps' own word. */
     live: 'Live',
     /** What's stopping it, where it isn't live. */
@@ -87,9 +88,9 @@ export const WORDS = Object.freeze({
         failed: "The camera didn't start",
         offline: 'No connection. Trying again.',
         /** @param {string} noun phone, tablet, computer */
-        clock: (noun) => `This ${noun}’s clock is wrong, so nobody can watch. Set the date and time.`,
+        clock: (noun) => `This ${noun}'s clock is wrong, so nobody can watch. Set the date and time.`,
         /** The home's plan ran out while the camera lives: it stays a camera, and nothing here puts it right. */
-        plan: 'Nobody can watch: the Pet Cam Pro plan this camera runs on has ended.',
+        plan: 'Nobody can watch: the Pet Cam Pro plan this camera runs on has ended.',
     }),
     /** A picture with no sound: no microphone, or one that stopped. */
     silent: 'No sound from the microphone.',
@@ -117,7 +118,7 @@ export const WORDS = Object.freeze({
      * @param {string} microphone @param {string} device "this Mac" */
     soundFrom: (microphone, device) => `Sound is coming from ${microphone}, not ${device}.`,
     /** The plan's (§ 4): "Use this Mac's microphone". @param {string} device "this Mac" */
-    useOwn: (device) => `Use ${device}’s microphone`,
+    useOwn: (device) => `Use ${device}'s microphone`,
     /** A page can't dim a screen or keep itself in front. */
     keep: "Leave this page open and in front. Turn the screen's brightness down.",
     /** Where the browser says it isn't charging. @param {string} noun */
@@ -129,22 +130,22 @@ export const WORDS = Object.freeze({
     stopYes: 'Stop Camera',
     stopNo: 'Cancel',
     /** For a screen reader: the dark page lights at a tap. */
-    wake: 'Show the camera’s controls',
+    wake: "Show the camera's controls",
 
     // ---- Over --------------------------------------------------------------
 
     /** The plan's: "That's the camera done. Close the page and it's just a phone again." @param {string} noun */
-    done: (noun) => `That’s the camera done. Close the page and it’s just a ${noun} again.`,
+    done: (noun) => `That's the camera done. Close the page and it's just a ${noun} again.`,
     /** Why, where it wasn't stopped right here. */
     doneBecause: Object.freeze({
-        time: 'The camera’s time was up.',
+        time: "The camera's time was up.",
         home: 'A viewer ended the camera.',
         here: null,
         gone: 'A viewer ended the camera.',
-        over: 'The camera’s time was up.',
+        over: "The camera's time was up.",
     }),
     /** The one thing that can outlast the camera on someone else's device. */
-    permission: 'If you let this page use the camera every time, you can take that back in the browser’s settings for this site.',
+    permission: "If you let this page use the camera every time, you can take that back in the browser's settings for this site.",
     /** The same camera, open in another tab. */
     elsewhere: 'This camera is running in another tab. Close this one.',
 });

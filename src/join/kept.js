@@ -42,7 +42,7 @@ const MAX_SEEN = 2_000;
  * @property {Uint8Array} nonce the 32 bytes its request committed to
  * @property {string} commitment
  * @property {boolean} asked whether its request reached the Worker
- * @property {string | null} memberNonce the member's answer it revealed its nonce for
+ * @property {string | null} memberNonce the first member's answer it was given, kept before its nonce left it: the only one it takes
  */
 
 /**

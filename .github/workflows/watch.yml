@@ -1,10 +1,15 @@
 # The watch on the page's name, from outside Cloudflare, which holds it
-# (tools/watch.mjs), every hour: where four public resolvers say the name
-# points, which certificate GitHub's own servers serve for it, and whether
-# the page's address serves a signed release; and every sixth hour, and on
-# every run by hand, every certificate the public logs hold for it. A swap
-# through Cloudflare needs no new certificate (the zone's wildcard covers
-# the name) and shows only in the resolvers, so they're asked every hour.
+# (tools/watch.mjs), scheduled every hour: where four public resolvers say
+# the name points, which certificate GitHub's own servers serve for it, and
+# whether the page's address serves a signed release; and once in each six
+# hours, and on every run by hand, every certificate the public logs hold
+# for it. A swap through Cloudflare needs no new certificate (the zone's
+# wildcard covers the name) and shows only in the resolvers, so they're
+# asked on every run. GitHub starts a schedule late, or skips it: hours
+# apart on a quiet repository. So which run reads the logs goes by when the
+# watch last passed, which this asks GitHub, and never by the hour a run
+# starts in: the first run in each six-hour stretch of the day reads them,
+# and so does a run that couldn't find out when the last one passed.
 # A run that finds anything that isn't GitHub's, or can't look, fails, and a
 # failed scheduled run mails the person who created this workflow, or who
 # last changed its schedule, or who last enabled it again by hand.
@@ -26,6 +31,7 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 concurrency:
   group: watch
@@ -40,8 +46,15 @@ jobs:
         with:
           node-version: 26.10.0
           package-manager-cache: false
+      - name: When the watch last passed
+        id: last
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "passed=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow watch.yml --status success --limit 1 --json createdAt --jq '.[0].createdAt // empty')" >> "$GITHUB_OUTPUT"
       - name: Watch
-        run: node tools/watch.mjs --record watch/served.json --keys release/keys.json --summary "$GITHUB_STEP_SUMMARY" ${{ github.event_name == 'schedule' && '--logs-every 6' || '' }}
+        env:
+          LAST_PASSED: ${{ steps.last.outputs.passed }}
+        run: node tools/watch.mjs --record watch/served.json --keys release/keys.json --summary "$GITHUB_STEP_SUMMARY" ${{ github.event_name == 'schedule' && '--logs-every 6 --since "$LAST_PASSED"' || '' }}
       - name: Keep the record, and the repository active
         if: always()
         run: |
