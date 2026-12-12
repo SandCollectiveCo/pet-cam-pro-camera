@@ -3587,5 +3587,155 @@
         "why": "a temporary camera nobody named, whose model isn't one a page says: the app's own word for one, never the server's"
       }
     ]
+  },
+  "relay_report": {
+    "how": "What POST /v1/household/relay answers a temporary camera: only whether its home has relay time left, in the Plan's shape, one second of hours with none or that one used (`free` an empty object on the free plan, `limits` null without a plan in force). `worker` says whether the Worker answers it so (\"sends\"), or it's another answer a page has to read all the same. `reads` is what a page reads of it at `now` by its own clock: true where it may use the relay (time left, or no plan holding it back), false where it may not, null for an answer it can't read: the hours less what's used, all of them back once `now` has passed `usage.relay_resets_at`.",
+    "cases": [
+      {
+        "name": "time_left",
+        "json": {
+          "free": null,
+          "limits": {
+            "relay_seconds": 1
+          },
+          "usage": {
+            "relay_seconds": 0,
+            "relay_resets_at": 1769904000000
+          }
+        },
+        "now": 1768435200000,
+        "worker": "sends",
+        "reads": true,
+        "why": "a plan in force, its month not used up"
+      },
+      {
+        "name": "used_up",
+        "json": {
+          "free": null,
+          "limits": {
+            "relay_seconds": 1
+          },
+          "usage": {
+            "relay_seconds": 1,
+            "relay_resets_at": 1769904000000
+          }
+        },
+        "now": 1768435200000,
+        "worker": "sends",
+        "reads": false,
+        "why": "the month's relay hours used up"
+      },
+      {
+        "name": "used_up_past_the_turn",
+        "json": {
+          "free": null,
+          "limits": {
+            "relay_seconds": 1
+          },
+          "usage": {
+            "relay_seconds": 1,
+            "relay_resets_at": 1769904000000
+          }
+        },
+        "now": 1769904000000,
+        "worker": "sends",
+        "reads": true,
+        "why": "the page's clock has passed the month's turn: its hours are back"
+      },
+      {
+        "name": "free",
+        "json": {
+          "free": {},
+          "limits": null,
+          "usage": {
+            "relay_seconds": 0,
+            "relay_resets_at": 1769904000000
+          }
+        },
+        "now": 1768435200000,
+        "worker": "sends",
+        "reads": false,
+        "why": "the free plan, which has no relay"
+      },
+      {
+        "name": "no_plan",
+        "json": {
+          "free": null,
+          "limits": null,
+          "usage": {
+            "relay_seconds": 0,
+            "relay_resets_at": 1769904000000
+          }
+        },
+        "now": 1768435200000,
+        "worker": "sends",
+        "reads": true,
+        "why": "no plan in force: nothing is live, so the relay isn't what holds it back"
+      },
+      {
+        "name": "hours_and_use",
+        "json": {
+          "free": null,
+          "limits": {
+            "relay_seconds": 36000
+          },
+          "usage": {
+            "relay_seconds": 120,
+            "relay_resets_at": 1769904000000
+          }
+        },
+        "now": 1768435200000,
+        "worker": "sent before",
+        "reads": true,
+        "why": "the home's hours and what's used of them, as a Worker before this answer said: read the same way"
+      },
+      {
+        "name": "hours_used_up",
+        "json": {
+          "free": null,
+          "limits": {
+            "relay_seconds": 36000
+          },
+          "usage": {
+            "relay_seconds": 36000,
+            "relay_resets_at": 1769904000000
+          }
+        },
+        "now": 1768435200000,
+        "worker": "sent before",
+        "reads": false,
+        "why": "the same, used up"
+      },
+      {
+        "name": "without_usage",
+        "json": {
+          "free": null,
+          "limits": {
+            "relay_seconds": 1
+          }
+        },
+        "now": 1768435200000,
+        "worker": "never",
+        "reads": null,
+        "why": "no `usage` beside limits: an answer that doesn't read"
+      },
+      {
+        "name": "used_as_text",
+        "json": {
+          "free": null,
+          "limits": {
+            "relay_seconds": 1
+          },
+          "usage": {
+            "relay_seconds": "1",
+            "relay_resets_at": 1769904000000
+          }
+        },
+        "now": 1768435200000,
+        "worker": "never",
+        "reads": null,
+        "why": "a number as text never reads as one"
+      }
+    ]
   }
 }

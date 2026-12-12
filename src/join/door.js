@@ -32,14 +32,15 @@
  * What this visit to the page is.
  * @typedef {{ kind: 'nothing' }
  *   | { kind: 'link', oneLink: boolean }
- *   | { kind: 'kept', pass: Pass, seen: Record<string, number> }
+ *   | { kind: 'ready' | 'kept', pass: Pass, seen: Record<string, number> }
  *   | { kind: 'over', why: 'time' | 'gone' }} Arrival
  * `nothing`: opened with no link and nothing kept. `link`: opened from a
  * viewer's code or link, which the door has read (the page's entry took it
  * out of the address first thing), or a request it was waiting on before a
  * reload; `oneLink` when it's one link ("Add a camera"), which the app
- * reads too, not a camera invite's. `kept`: a camera this browser was already, still within its time,
- * with the command ids it carried out. `over`: a camera this browser was,
+ * reads too, not a camera invite's. `ready`: approved and still waiting
+ * for Start. `kept`: a camera this browser already started, still within
+ * its time, with the command ids it carried out. `over`: a camera this browser was,
  * whose time has passed (`time`, and the door is to `leave`), or which the
  * home ended while the page was shut (`gone`, already forgotten).
  */
@@ -57,6 +58,7 @@
  * @typedef {object} Door
  * @property {() => Promise<Arrival>} arrive
  * @property {(onCode: (code: string) => void) => Promise<Pass>} join asks to join with the link, shows the six digits through `onCode` once there are any, and gives the pass when a member approves; throws `Turned` when it's turned down, the link is no good, or what was handed over isn't a pass, having left nothing behind
+ * @property {(pass: Pass) => Promise<void>} [started] remembers a successful Start for this camera, where the door persists across visits
  * @property {(pass: Pass) => import('../camera/link.js').Link} connect the socket to the home, started. Besides signals and commands it hands on the Worker's `limits_changed` and the `error` for a signal of the camera's own, as they come
  * @property {(pass: Pass) => Promise<RTCIceServer[]>} iceServers relay addresses under the home's plan: every server the Worker lists. A session made without the relay leaves the TURN ones out itself (src/rtc/relay.js), so the door asks the same either way
  * @property {(pass: Pass) => Promise<Allowance>} allowance asked as the camera starts and each time its socket opens

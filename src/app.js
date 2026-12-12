@@ -93,10 +93,11 @@ export function runApp(world) {
             // Its time ran out while the page was shut, or a viewer ended it meanwhile: either way it's over, and nothing of it stays.
             await world.door.leave().catch(() => {});
             screen.show({ kind: 'ended', why: arrival.why === 'gone' ? 'gone' : 'over' });
-        } else if (arrival.kind === 'kept') {
-            // Opened again within its time, it carries on, with no tap where the browser still allows the camera.
+        } else if (arrival.kind === 'kept' || arrival.kind === 'ready') {
+            // Approval alone never starts capture, even when the browser remembers permission for this site.
             camera = makeCamera(world, screen, arrival.pass, arrival.seen);
-            await begin(world, screen, camera, true);
+            if (arrival.kind === 'kept') await begin(world, screen, camera, true);
+            else ready(world, screen, camera, null);
         } else {
             const oneLink = arrival.oneLink;
             screen.show({ kind: 'joining', code: null, oneLink });
@@ -131,7 +132,9 @@ async function begin(world, screen, camera, carryingOn) {
         const blocked = name === 'NotAllowedError' || name === 'SecurityError' ? 'denied' : name === 'NotFoundError' || name === 'OverconstrainedError' ? 'missing' : 'failed';
         // A page opened again that isn't let have the camera by itself just waits for the tap.
         ready(world, screen, camera, carryingOn && blocked === 'denied' ? null : blocked);
+        return;
     }
+    if (camera.running && !carryingOn) await world.door.started?.(camera.pass);
 }
 
 function makeCamera(world, screen, pass, seen) {

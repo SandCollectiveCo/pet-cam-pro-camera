@@ -50,7 +50,8 @@ const MAX_SEEN = 2_000;
  * @typedef {object} Became
  * @property {string} inviteId the invite it got in by: a link to the same one is nothing new
  * @property {KeySet} keys its own, which can be used and not read out
- * @property {number} startedAt
+ * @property {number} startedAt when the member approved the camera, not when capture began
+ * @property {boolean} started whether this browser has successfully started capture for this camera
  * @property {number} endsAt
  * @property {number} latestEndAt
  * @property {string | null} startedBy
@@ -107,7 +108,7 @@ export function toKeep(held) {
         } : null,
         camera: held.camera ? {
             inviteId: held.camera.inviteId, keys: held.camera.keys.kept(), startedAt: held.camera.startedAt, endsAt: held.camera.endsAt,
-            latestEndAt: held.camera.latestEndAt, startedBy: held.camera.startedBy, seen: { ...held.camera.seen },
+            latestEndAt: held.camera.latestEndAt, startedBy: held.camera.startedBy, started: held.camera.started, seen: { ...held.camera.seen },
         } : null,
     };
 }
@@ -170,7 +171,8 @@ async function checked(value) {
         const ids = Object.entries(seen);
         need(ids.length <= MAX_SEEN && ids.every(([id, at]) => id.length <= 128 && isTime(at)));
         // One epoch's keys, of the right kinds, for the right uses, that can't be read out: or a throw.
-        camera = { inviteId: kept.inviteId, keys: KeySet.fromKept(kept.keys), startedAt: kept.startedAt, endsAt: kept.endsAt, latestEndAt: kept.latestEndAt, startedBy: kept.startedBy, seen: Object.fromEntries(ids) };
+        // Releases through 3 kept the pass at approval, even before a tap. A missing or malformed flag always needs Start.
+        camera = { inviteId: kept.inviteId, keys: KeySet.fromKept(kept.keys), startedAt: kept.startedAt, endsAt: kept.endsAt, latestEndAt: kept.latestEndAt, startedBy: kept.startedBy, started: kept.started === true, seen: Object.fromEntries(ids) };
     }
 
     // It is asking or it is a camera, never both and never neither; and a camera has a session to be one with.

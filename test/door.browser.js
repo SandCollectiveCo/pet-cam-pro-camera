@@ -95,6 +95,33 @@ async function letIn(h, p, how) {
     return { code, memberKeys, cameraId: h.worker.requestOn(h.invite.id).deviceId };
 }
 
+test('reloading before Start or after denying permission keeps the same approval without asking for media', async () => {
+    const h = await aHome();
+    try {
+        const first = openPage(h, h.invite.link(PAGE));
+        const { cameraId } = await letIn(h, first);
+        first.close();
+        const again = openPage(h, PAGE);
+        await until(() => again.text().endsWith('Start the camera'), 'Start after reopening an approved page', 5_000);
+        assert.equal([again.app.camera().pass.cameraId, again.devices.asks, h.worker.sockets.size], [cameraId, 0, 0]);
+        again.devices.getUserMedia = async () => { throw new DOMException('no', 'NotAllowedError'); };
+        await again.tap('Start the camera');
+        await until(() => again.text().includes('The camera and microphone are off for this page.'), 'permission denied');
+        assert.equal((await browserStore().get(KEPT_KEY)).camera.started, false);
+        again.close();
+        const retry = openPage(h, PAGE);
+        await until(() => retry.text().endsWith('Start the camera'), 'Start after a denial', 5_000);
+        assert.equal([retry.app.camera().pass.cameraId, retry.devices.asks, h.worker.sockets.size], [cameraId, 0, 0]);
+        await retry.tap('Start the camera');
+        await until(() => retry.text().includes('Live'), 'capture after the tap', 10_000);
+        await until(async () => (await browserStore().get(KEPT_KEY)).camera.started === true, 'the successful Start saved');
+        await retry.app.camera().stop();
+    } finally {
+        for (const page of h.pages) page.close();
+        await browserStore().clear();
+    }
+});
+
 test('gets into a home through the Worker, is the same camera after a reload, and ends when a viewer ends it', async () => {
     const h = await aHome();
     try {

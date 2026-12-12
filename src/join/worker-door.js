@@ -118,7 +118,7 @@ export class WorkerDoor {
                 await this.forget();
                 return { kind: 'over', why };
             }
-            return { kind: 'kept', pass: this.passOf(), seen: { ...held.camera.seen } };
+            return { kind: held.camera.started ? 'kept' : 'ready', pass: this.passOf(), seen: { ...held.camera.seen } };
         }
         if (held?.asking) {
             this.hold(held);
@@ -311,7 +311,7 @@ export class WorkerDoor {
             if (error?.name === 'SealError') throw new Turned(error.code === 'over' ? 'expired' : 'invalid');
             throw error;
         }
-        held.camera = { inviteId: asking.inviteId, keys: taken.keys, startedAt: taken.startedAt, endsAt: taken.endsAt, latestEndAt: taken.latestEndAt, startedBy: taken.startedBy, seen: {} };
+        held.camera = { inviteId: asking.inviteId, keys: taken.keys, startedAt: taken.startedAt, endsAt: taken.endsAt, latestEndAt: taken.latestEndAt, startedBy: taken.startedBy, started: false, seen: {} };
         held.asking = null;
         await this.save();
         return this.passOf();
@@ -338,6 +338,15 @@ export class WorkerDoor {
     }
 
     // ---- A camera ----------------------------------------------------------
+
+    /** A successful Start here, separate from approval by the home.
+     * @param {import('./door.js').Pass} pass */
+    async started(pass) {
+        const camera = this.held?.camera;
+        if (!camera || this.leaving || camera.keys !== pass.keys || this.held.deviceId !== pass.cameraId) return;
+        camera.started = true;
+        await this.save();
+    }
 
     /** Its socket, started: each time it opens, a new one-use ticket. A device the home no longer has is over. */
     connect() {

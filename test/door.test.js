@@ -298,11 +298,39 @@ test('carries on after a reload while it asks on one link, still as a temporary 
     assert.equal((await joining).cameraId, h.worker.requestOn(h.invite.id).deviceId);
 });
 
+test('approval survives a reload but only a successful Start for that camera permits resuming', async () => {
+    const h = await aHome({ oneLink: true });
+    const first = h.open();
+    await first.arrive();
+    const { pass } = await approved(h, first);
+    const record = await h.store.get(KEPT_KEY);
+    assert.equal(record.camera.started, false);
+    // Pre-release-4 records have no flag. A truthy value of the wrong kind isn't enough either.
+    for (const started of [undefined, false, 'true', 1, null]) {
+        const camera = { ...record.camera, started };
+        if (started === undefined) delete camera.started;
+        await h.store.set(KEPT_KEY, { ...record, camera });
+        const arrival = await h.open(PAGE).arrive();
+        assert.equal([arrival.kind, arrival.pass.cameraId], ['ready', pass.cameraId]);
+    }
+    const next = h.open(PAGE);
+    const arrival = await next.arrive();
+    await next.started({ ...arrival.pass, cameraId: 'another' });
+    assert.equal((await h.open(PAGE).arrive()).kind, 'ready');
+    await next.started(arrival.pass);
+    await next.keep(arrival.pass, { 'a-command': 1767225600000 });
+    assert.equal((await h.open(PAGE).arrive()).kind, 'kept');
+    await next.leave();
+    await next.started(arrival.pass);
+    assert.equal(await h.store.get(KEPT_KEY), undefined, 'a late Start cannot restore an ended camera');
+});
+
 test('carries on as the same camera after a reload, and a second link starts nothing', async () => {
     const h = await aHome();
     const first = h.open();
     await first.arrive();
     const { pass } = await approved(h, first);
+    await first.started(pass);
     // Opened again, from another home's code: it is still the camera it was.
     const other = h.worker.cameraInvite(await h.worker.home());
     await other.ready;
@@ -337,7 +365,8 @@ test('a camera the home ended while the page was shut is over when it is opened 
     const h2 = await aHome();
     const door = h2.open();
     await door.arrive();
-    await approved(h2, door);
+    const { pass: offline } = await approved(h2, door);
+    await door.started(offline);
     h2.worker.faults.offline = true;
     assert.equal((await h2.open(PAGE).arrive()).kind, 'kept');
 });
@@ -563,7 +592,7 @@ test('refreshes its session and keeps the new one; a refresh the Worker refuses 
     assert.notEqual(after.accessToken, before.accessToken);
     // Opened again, it uses the session it kept last.
     const again = h.open(PAGE);
-    assert.equal((await again.arrive()).kind, 'kept');
+    assert.equal((await again.arrive()).kind, 'ready', 'a session refresh does not start the camera');
     // A session the Worker no longer takes, and can't refresh: gone.
     h.worker.forgetDevice(pass.cameraId);
     assert.equal(await again.stillThere(), 'gone');

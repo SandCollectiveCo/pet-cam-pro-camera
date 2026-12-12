@@ -9,7 +9,7 @@ It is served at **https://camera.petcampro.com/**, from this repository alone.
 - **A key of its own**, handed to it sealed for its own key pair when it's approved. Never a key of the home's: it can't open anything the home keeps, or anything another camera sends.
 - **Live video and sound, end to end encrypted**: WebRTC, on AES-GCM or not at all, each call's certificate checked against a signed offer. Stills for a viewer's grid, sealed. Nothing stored anywhere.
 - **No third-party code**, no service worker, no cookies, nothing that reloads it from afar. A Content-Security-Policy in the page, and every file it loads named by its hash and checked by the browser.
-- **The camera and the microphone only after a tap**, and only while the page is open in front. It ends by itself at its time.
+- **The camera and the microphone from the first tap until its time is up.** A page reopened before then starts them again without a tap, where the browser kept its permission. A phone or tablet stops them while the page isn't in front; a computer goes on with the page in a hidden tab.
 - **One link for both**: the link a viewer shows for "Add a camera" opens the Pet Cam Pro app where it's installed, and this page anywhere else. `.well-known/apple-app-site-association` names the app for the page's address with a fragment, and for nothing else. It's a file of the signed release like every other, and the page never loads it.
 
 ## How a release is made, published and checked

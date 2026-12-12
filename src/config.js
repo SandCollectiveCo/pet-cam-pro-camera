@@ -8,11 +8,12 @@
  * one it has taken). It is the `release` of the signed list (tools/
  * build.mjs) and the number in the camera's `app_version`. Release 1 was
  * published on 2026-11-25; release 2 reads one link ("Add a camera") and
- * carries the app-site file; release 3 takes a member's first answer only.
+ * carries the app-site file. Release 3 takes a member's first answer only.
+ * Release 4 resumes only a camera that has already started on this device.
  */
-export const RELEASE = 3;
+export const RELEASE = 4;
 
-/** What a camera says it is, in its status and when it registers: "web (2)". */
+/** What a camera says it is, in its status and when it registers: "web (4)". */
 export const APP_VERSION = `web (${RELEASE})`;
 
 /**

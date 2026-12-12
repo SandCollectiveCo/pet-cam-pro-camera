@@ -2,6 +2,7 @@
 // for the browser's devices, its page and its clock. No camera or
 // microphone is opened by any of it.
 
+import { Camera } from '../src/camera/camera.js';
 import { GRACE_MS, Keeper, RESTART_AT_MOST_EVERY_MS, STALL_MS } from '../src/capture/keeper.js';
 import { ownMicrophone, plainName, whoseMicrophone } from '../src/capture/microphone.js';
 import { CAPTURE, DeviceSource } from '../src/capture/source.js';
@@ -70,6 +71,42 @@ test("tells the device's own from one that's worn or carried, and admits what it
 });
 
 suite('the source');
+
+test('a pass expiring before Start or during the permission prompt leaves no capture or socket', async () => {
+    for (const when of ['before', 'pending', 'late grant', 'late refusal']) {
+        const clock = new FakeClock();
+        const devices = new FakeMediaDevices(AN_ANDROID_PHONE);
+        const ask = devices.getUserMedia.bind(devices);
+        let answer;
+        const prompt = new Promise((resolve) => { answer = resolve; });
+        devices.getUserMedia = async (constraints) => {
+            await prompt;
+            return ask(constraints);
+        };
+        const views = [];
+        let left = 0;
+        const camera = new Camera({
+            clock, around: { doc: new FakeDoc() }, source: new DeviceSource(devices, 'android_phone'),
+            pass: { endsAt: clock.now() + 100, startedBy: null },
+            door: { leave: async () => { left += 1; } },
+            onView: (view) => views.push(view.ended?.why),
+        });
+        if (when === 'before') await clock.advance(100);
+        const starting = camera.start();
+        if (when === 'pending') {
+            await clock.advance(100);
+            assert.equal(views, ['time'], 'expires while the prompt is still open');
+        }
+        // Simulate the browser delaying timers while a prompt is up.
+        if (when.startsWith('late')) clock.time += 100;
+        if (when === 'late refusal') devices.refuse = 'NotFoundError';
+        answer();
+        await starting;
+        assert.equal([views, left, camera.running, camera.link], [['time'], 1, false, null], when);
+        assert.equal(devices.asked.length, when === 'before' ? 0 : 1, 'no second request after expiry');
+        assert.equal(devices.open.length, 0, 'a late grant releases both tracks');
+    }
+});
 
 test('asks for 720p at 30 and the camera that faces the room', async () => {
     const devices = new FakeMediaDevices(AN_ANDROID_PHONE);

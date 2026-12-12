@@ -121,7 +121,21 @@ export class Camera {
      * throws if they say no. */
     async start() {
         if (this.running || this.ended) return;
-        await this.source.start();
+        // The page may have sat at Start for a day. A browser can also
+        // leave its permission prompt unanswered indefinitely.
+        const canStart = () => !this.ended && this.clock.now() < this.pass.endsAt;
+        if (!canStart()) return this.end('time');
+        const expiry = this.clock.setTimeout(() => {
+            if (!canStart()) this.end('time');
+        }, this.pass.endsAt - this.clock.now());
+        try {
+            await this.source.start(canStart);
+        } catch (error) {
+            if (canStart()) throw error;
+        } finally {
+            this.clock.clearTimeout(expiry);
+        }
+        if (!canStart()) return this.end('time');
         this.running = true;
         this.stopListening = this.source.listen((what) => {
             if (what === 'tracks') this.broadcaster.tracksChanged();

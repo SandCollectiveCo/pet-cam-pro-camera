@@ -14,6 +14,7 @@ import { PEEK_FRAME_SIZE, packPeekFrame, unpackPeekFrame } from '../src/crypto/p
 import { derivationKey, deriveBytes, sha256 } from '../src/crypto/primitives.js';
 import { MODELS, deviceKind } from '../src/device.js';
 import { cameraIdOf, isItsKeys } from '../src/join/id.js';
+import { relayLeft } from '../src/join/api.js';
 import { readCameraInviteLink } from '../src/join/link.js';
 import { LONGEST_MS, openPass, readPassInside, takePass } from '../src/join/pass.js';
 import { ASK_FOR_AT_MOST_MS } from '../src/join/worker-door.js';
@@ -391,4 +392,8 @@ test('say what its device is in one of the eight words the apps show, and no oth
     ];
     assert.equal(agents.map((agent) => deviceKind(agent).name), f.models.known);
     for (const agent of [{}, { userAgent: '' }, { userAgent: 'Living room' }, { userAgent: 'curl/8.7.1' }]) assert.equal(deviceKind(agent).name, 'Computer');
+});
+
+test("read the Worker's answer to a relay report: whether relay time is left", async () => {
+    for (const c of (await file()).relay_report.cases) assert.equal(relayLeft(c.json, c.now), c.reads, `${c.name}: ${c.why}`);
 });

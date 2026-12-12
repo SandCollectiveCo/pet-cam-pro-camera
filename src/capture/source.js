@@ -105,22 +105,26 @@ export class DeviceSource {
 
     /** Asks for the camera and the microphone, which is where the browser
      * asks the person. Throws what the browser throws when they say no
-     * (`NotAllowedError`) or there is none (`NotFoundError`). */
-    async start() {
+     * (`NotAllowedError`) or there is none (`NotFoundError`).
+     * @param {() => boolean} [canStart] whether the pass still allows capture */
+    async start(canStart = () => true) {
         let stream;
         try {
             stream = await this.devices.getUserMedia({ video: videoWanted(undefined), audio: audioWanted(undefined) });
         } catch (error) {
             // No microphone to be had isn't no camera: it runs without sound, and its screen says so.
-            if (error?.name !== 'NotFoundError' && error?.name !== 'OverconstrainedError') throw error;
+            if (!canStart() || (error?.name !== 'NotFoundError' && error?.name !== 'OverconstrainedError')) throw error;
             stream = await this.devices.getUserMedia({ video: videoWanted(undefined) });
         }
         this.running = true;
         this.video = stream.getVideoTracks()[0] ?? null;
         this.audio = stream.getAudioTracks()[0] ?? null;
+        // A prompt can't be cancelled. Release a late grant immediately.
+        if (!canStart()) return this.stop();
         this.devices.addEventListener('devicechange', this.onDeviceChange);
         // Names are only listed once the person has said yes.
         await this.list();
+        if (!canStart()) return this.stop();
         await this.preferOwnMicrophone();
         this.tell('tracks');
         this.tell('using');
